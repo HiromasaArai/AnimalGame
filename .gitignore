@@ -1,0 +1,10 @@
+# Godot cache
+.godot/
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
+
+# Export configuration
+export.cfg

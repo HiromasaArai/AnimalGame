@@ -1,0 +1,250 @@
+
+extends Node3D
+
+const PlayerScript = preload("res://scripts/player.gd")
+const EnemyScript = preload("res://scripts/enemy.gd")
+const PauseMenuScript = preload("res://scripts/pause_menu.gd")
+const CreatureVisualScript = preload("res://scripts/creature_visual.gd")
+
+var player: CharacterBody3D
+var camera: Camera3D
+var status_label: Label
+var enemies: Array[Node3D] = []
+var meat_count := 0
+var restart_button: Button
+
+var pause_menu: CanvasLayer
+
+
+func _ready() -> void:
+	_make_world()
+	_make_player()
+	_make_enemies()
+	_make_ui()
+
+	# ポーズ画面を生成
+	pause_menu = PauseMenuScript.new()
+	add_child(pause_menu)
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(player) and is_instance_valid(camera):
+		var target := player.global_position + Vector3(0, 0.8, 0)
+
+		camera.global_position = camera.global_position.lerp(
+			target + Vector3(0, 10, 9),
+			0.08
+		)
+
+		camera.look_at(target, Vector3.UP)
+
+	_update_ui()
+
+
+func _make_world() -> void:
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.12, 0.16, 0.19)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.65, 0.68, 0.72)
+	env.ambient_light_energy = 0.8
+
+	world_env.environment = env
+	add_child(world_env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -25, 0)
+	sun.light_energy = 1.4
+	add_child(sun)
+
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "Ground"
+
+	var floor_mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(30, 0.5, 30)
+
+	floor_mesh.mesh = box
+
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color(0.25, 0.32, 0.22)
+	floor_mat.roughness = 1.0
+
+	floor_mesh.material_override = floor_mat
+	floor_body.add_child(floor_mesh)
+
+	var floor_shape := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box.size
+
+	floor_shape.shape = shape
+	floor_body.add_child(floor_shape)
+
+	floor_body.position.y = -0.25
+	add_child(floor_body)
+
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 11, 9)
+	camera.current = true
+	camera.fov = 55
+	add_child(camera)
+
+
+func _make_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	player.set_script(PlayerScript)
+	player.position = Vector3(0, 0.9, 0)
+
+	add_child(player)
+
+	_add_creature_visual(
+		player,
+		Color(0.2, 0.65, 0.85),
+		Vector3(0.9, 0.9, 1.2)
+	)
+
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+
+	capsule.radius = 0.45
+	capsule.height = 1.4
+
+	collider.shape = capsule
+	player.add_child(collider)
+
+	player.died.connect(_on_player_died)
+
+
+func _make_enemies() -> void:
+	var positions := [
+		Vector3(4, 0.7, 2),
+		Vector3(-5, 0.7, -2),
+		Vector3(3, 0.7, -6),
+		Vector3(-4, 0.7, 5)
+	]
+
+	for i in positions.size():
+		var enemy := CharacterBody3D.new()
+		enemy.name = "Grazer_%d" % i
+		enemy.set_script(EnemyScript)
+		enemy.position = positions[i]
+		enemy.player = player
+
+		add_child(enemy)
+
+		_add_creature_visual(
+			enemy,
+			Color(0.72, 0.48, 0.25),
+			Vector3(0.8, 0.75, 0.8)
+		)
+
+		var collider := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+
+		capsule.radius = 0.38
+		capsule.height = 1.1
+
+		collider.shape = capsule
+		enemy.add_child(collider)
+
+		enemy.defeated.connect(_on_enemy_defeated)
+		enemies.append(enemy)
+
+
+
+func _add_creature_visual(
+	parent: Node3D,
+	color: Color,
+	size: Vector3
+) -> void:
+	# 見た目の動作用ノード
+	var visual_pivot := Node3D.new()
+	visual_pivot.name = "VisualPivot"
+	parent.add_child(visual_pivot)
+
+	# 新しい生物モデルを生成
+	var creature_visual = CreatureVisualScript.new()
+	creature_visual.name = "CreatureVisual"
+
+	# 頭の色を設定
+	creature_visual.head_color = color
+
+	# キャラクターの大きさを設定
+	# 頭の立方体形状を維持するため、均等に拡大縮小する
+	var scale_value := size.x
+	creature_visual.scale = Vector3.ONE * scale_value
+
+	visual_pivot.add_child(creature_visual)
+
+
+
+func _make_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	status_label = Label.new()
+	status_label.position = Vector2(20, 18)
+	status_label.add_theme_font_size_override("font_size", 20)
+	status_label.add_theme_color_override("font_color", Color.WHITE)
+	layer.add_child(status_label)
+
+	var help := Label.new()
+	help.text = "WASD: 移動   SPACE: 攻撃・捕食   ESC: ポーズ"
+	help.position = Vector2(20, 52)
+	help.add_theme_color_override(
+		"font_color",
+		Color(0.9, 0.9, 0.9)
+	)
+	layer.add_child(help)
+
+	# ゲームオーバー画面の配置領域
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+
+	# 再スタートボタン
+	restart_button = Button.new()
+	restart_button.text = "もう一度遊ぶ"
+	restart_button.custom_minimum_size = Vector2(240, 60)
+	restart_button.add_theme_font_size_override("font_size", 24)
+	restart_button.visible = false
+
+	center.add_child(restart_button)
+
+	# ボタンが押されたときの処理
+	restart_button.pressed.connect(_restart_game)
+
+
+func _restart_game() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _update_ui() -> void:
+	if is_instance_valid(status_label) and is_instance_valid(player):
+		status_label.text = "体力: %d   捕食数: %d   肉エネルギー: %d" % [
+			player.health,
+			meat_count,
+			player.meat_energy
+		]
+
+
+func _on_enemy_defeated(enemy: Node3D) -> void:
+	meat_count += 1
+
+	if is_instance_valid(player):
+		player.meat_energy += 1
+		player.grow_from_meat()
+
+	if is_instance_valid(enemy):
+		enemy.queue_free()
+
+
+func _on_player_died() -> void:
+	status_label.text = "力尽きた。"
+
+	# ゲームオーバー時はポーズメニューを開かない
+	restart_button.visible = true

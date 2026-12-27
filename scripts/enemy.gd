@@ -1,0 +1,528 @@
+
+extends CharacterBody3D
+
+signal defeated(enemy: Node3D)
+
+const DamageEffectScript = preload("res://scripts/damage_effect.gd")
+const AttackComponentScript = preload("res://scripts/attack_component.gd")
+const DetectionConeScript = preload("res://scripts/detection_cone.gd")
+
+# 敵の行動状態
+enum EnemyState {
+	IDLE,
+	CHASE,
+	WIND_UP,
+	ATTACK,
+	RECOVERY,
+	UNCONSCIOUS
+}
+
+var player: Node3D
+
+var health := 2
+var move_speed := 2.0
+
+var attack_range := 1.35
+var attack_cooldown := 1.4
+
+# 視覚設定
+var detection_horizontal_angle := 90.0
+var detection_vertical_angle := 60.0
+var detection_range := 8.0
+
+# 攻撃モーションの時間
+var wind_up_duration := 0.3
+var attack_duration := 0.15
+var recovery_duration := 0.4
+
+var _damage_effect
+var _attack_component
+var _detection_cone
+
+# モーション関連
+var _visual_pivot: Node3D
+var _visual_tween: Tween
+
+var _base_visual_position := Vector3.ZERO
+var _base_visual_rotation := Vector3.ZERO
+
+# 状態管理
+var _current_state := EnemyState.IDLE
+var _state_timer := 0.0
+var _attack_timer := 0.0
+
+# 失神設定
+var unconscious_duration := 5.0
+var _unconscious_timer := 0.0
+
+# 失神時の星エフェクト
+var _star_effect: Node3D
+var star_effect_height := 1.2
+var star_rotation_speed := 2.5
+var star_orbit_radius := 0.4
+
+# プレイヤー発見状態
+var _player_detected := false
+
+
+func _ready() -> void:
+	add_to_group("creatures_enemy")
+
+	call_deferred("_setup_components")
+
+
+func _setup_components() -> void:
+	# 見た目の動作用ノードを取得
+	_visual_pivot = get_node_or_null("VisualPivot") as Node3D
+
+	if _visual_pivot != null:
+		_base_visual_position = _visual_pivot.position
+		_base_visual_rotation = _visual_pivot.rotation
+	else:
+		push_warning("VisualPivot was not found: " + name)
+
+	# ダメージエフェクト
+	_damage_effect = DamageEffectScript.new()
+	_damage_effect.setup(self)
+
+	# 攻撃判定
+	_attack_component = AttackComponentScript.new()
+	_attack_component.setup(
+		self,
+		&"creatures_player",
+		attack_range,
+		90.0,
+		1
+	)
+
+	# 視覚判定
+	_detection_cone = DetectionConeScript.new()
+	add_child(_detection_cone)
+
+	_detection_cone.setup(
+		self,
+		detection_horizontal_angle,
+		detection_vertical_angle,
+		detection_range,
+		true
+	)
+
+
+func _process(delta: float) -> void:
+	if _damage_effect != null:
+		_damage_effect.update(delta)
+
+	# 星エフェクトを回転
+	if _star_effect != null:
+		_star_effect.rotate_y(star_rotation_speed * delta)
+
+
+func _physics_process(delta: float) -> void:
+	# 失神中
+	if _current_state == EnemyState.UNCONSCIOUS:
+		_process_unconscious(delta)
+
+		velocity.y -= 22.0 * delta
+		move_and_slide()
+		return
+
+	if not is_instance_valid(player):
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+
+	# プレイヤーが削除待ちなら停止
+	if player.is_queued_for_deletion():
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+
+	_attack_timer = maxf(0.0, _attack_timer - delta)
+
+	# 未発見なら視覚判定
+	if not _player_detected:
+		_check_player_detection()
+
+	# 未発見なら待機
+	if not _player_detected:
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+		velocity.y -= 22.0 * delta
+		move_and_slide()
+		return
+
+	# プレイヤーの方向を向く
+	_face_player()
+
+	# 状態に応じた行動
+	match _current_state:
+		EnemyState.IDLE:
+			_current_state = EnemyState.CHASE
+
+		EnemyState.CHASE:
+			_process_chase(delta)
+
+		EnemyState.WIND_UP:
+			_process_wind_up(delta)
+
+		EnemyState.ATTACK:
+			_process_attack(delta)
+
+		EnemyState.RECOVERY:
+			_process_recovery(delta)
+
+	# 重力
+	velocity.y -= 22.0 * delta
+	move_and_slide()
+
+
+# プレイヤーの発見判定
+func _check_player_detection() -> void:
+	if _detection_cone == null:
+		return
+
+	var detected_targets: Array[Node3D] = (
+		_detection_cone.get_detected_targets(&"creatures_player")
+	)
+
+	for target in detected_targets:
+		if target == player:
+			_player_detected = true
+			_current_state = EnemyState.CHASE
+			print(name, " detected player")
+			return
+
+
+# プレイヤーの方向を向く
+func _face_player() -> void:
+	var direction := player.global_position - global_position
+	direction.y = 0.0
+
+	if direction.length_squared() > 0.0001:
+		look_at(
+			global_position + direction,
+			Vector3.UP
+		)
+
+
+# 追跡状態
+func _process_chase(delta: float) -> void:
+	var offset := player.global_position - global_position
+	var distance := offset.length()
+
+	# 攻撃範囲内に入ったら攻撃開始
+	if distance <= attack_range:
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+		if _attack_timer <= 0.0:
+			_start_wind_up()
+
+		return
+
+	# プレイヤーに接近
+	var move_direction := offset.normalized()
+
+	velocity.x = move_direction.x * move_speed
+	velocity.z = move_direction.z * move_speed
+
+
+# 攻撃予備動作開始
+func _start_wind_up() -> void:
+	_current_state = EnemyState.WIND_UP
+	_state_timer = wind_up_duration
+
+	# 次の攻撃までの時間を設定
+	_attack_timer = attack_cooldown
+
+	# 身体を後方に引いて沈み込む
+	_play_visual_motion(
+		Vector3(
+			_base_visual_position.x,
+			_base_visual_position.y - 0.12,
+			_base_visual_position.z + 0.15
+		),
+		_base_visual_rotation + Vector3(deg_to_rad(-8.0), 0.0, 0.0),
+		wind_up_duration
+	)
+
+
+# 攻撃予備動作
+func _process_wind_up(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	_state_timer -= delta
+
+	if _state_timer <= 0.0:
+		_start_attack()
+
+
+# 攻撃動作開始
+func _start_attack() -> void:
+	_current_state = EnemyState.ATTACK
+	_state_timer = attack_duration
+
+	# 攻撃判定を発生
+	if _attack_component != null:
+		_attack_component.attack()
+
+	# 身体を前方に突き出す
+	_play_visual_motion(
+		Vector3(
+			_base_visual_position.x,
+			_base_visual_position.y,
+			_base_visual_position.z - 0.35
+		),
+		_base_visual_rotation + Vector3(deg_to_rad(8.0), 0.0, 0.0),
+		attack_duration
+	)
+
+
+# 攻撃動作
+func _process_attack(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	_state_timer -= delta
+
+	if _state_timer <= 0.0:
+		_start_recovery()
+
+
+# 攻撃後の硬直開始
+func _start_recovery() -> void:
+	_current_state = EnemyState.RECOVERY
+	_state_timer = recovery_duration
+
+	# 身体を通常姿勢に戻す
+	_reset_visual_motion(recovery_duration)
+
+
+# 攻撃後の硬直
+func _process_recovery(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	_state_timer -= delta
+
+	if _state_timer <= 0.0:
+		_current_state = EnemyState.CHASE
+
+
+# 失神開始
+func _start_unconscious() -> void:
+	_current_state = EnemyState.UNCONSCIOUS
+	_unconscious_timer = unconscious_duration
+
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	# プレイヤーの追跡を解除
+	_player_detected = false
+
+	# 視覚を削除
+	if _detection_cone != null:
+		_detection_cone.queue_free()
+		_detection_cone = null
+
+	# 進行中のモーションを停止
+	if _visual_tween != null and _visual_tween.is_running():
+		_visual_tween.kill()
+
+	# 身体を横倒しにする
+	_play_visual_motion(
+		_base_visual_position,
+		_base_visual_rotation + Vector3(0.0, 0.0, deg_to_rad(90.0)),
+		0.2
+	)
+
+	# 星エフェクトを生成
+	_create_star_effect()
+
+
+# 失神中
+func _process_unconscious(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	_unconscious_timer -= delta
+
+	if _unconscious_timer <= 0.0:
+		_recover_from_unconscious()
+
+
+# 失神から復帰
+func _recover_from_unconscious() -> void:
+	health = 1
+
+	# 通常姿勢に戻す
+	_reset_visual_motion(0.2)
+
+	# 星エフェクトを削除
+	_remove_star_effect()
+
+	# プレイヤーの追跡を解除
+	_player_detected = false
+
+	# 待機状態に戻す
+	_current_state = EnemyState.IDLE
+
+	# 視覚を再生成
+	_detection_cone = DetectionConeScript.new()
+	add_child(_detection_cone)
+
+	_detection_cone.setup(
+		self,
+		detection_horizontal_angle,
+		detection_vertical_angle,
+		detection_range,
+		true
+	)
+
+	print(name, " recovered from unconsciousness")
+
+
+# 星エフェクト生成
+func _create_star_effect() -> void:
+	if _star_effect != null:
+		return
+
+	_star_effect = Node3D.new()
+	_star_effect.name = "StarEffect"
+
+	add_child(_star_effect)
+
+	_star_effect.position = Vector3(
+		0.0,
+		star_effect_height,
+		0.0
+	)
+
+	# 星のマテリアル
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.85, 0.1)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.7, 0.0)
+	material.emission_energy_multiplier = 1.5
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	# 星のメッシュ
+	var star_mesh := ImmediateMesh.new()
+	star_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
+
+	var outer_radius := 0.18
+	var inner_radius := 0.08
+
+	for i in range(10):
+		var angle1 := deg_to_rad(-90.0 + 36.0 * i)
+		var angle2 := deg_to_rad(-90.0 + 36.0 * (i + 1))
+
+		var radius1 := outer_radius if i % 2 == 0 else inner_radius
+		var radius2 := outer_radius if (i + 1) % 2 == 0 else inner_radius
+
+		var point1 := Vector3(
+			cos(angle1) * radius1,
+			0.0,
+			sin(angle1) * radius1
+		)
+
+		var point2 := Vector3(
+			cos(angle2) * radius2,
+			0.0,
+			sin(angle2) * radius2
+		)
+
+		star_mesh.surface_add_vertex(Vector3.ZERO)
+		star_mesh.surface_add_vertex(point1)
+		star_mesh.surface_add_vertex(point2)
+
+	star_mesh.surface_end()
+
+	# 星を3つ配置
+	for i in range(3):
+		var star := MeshInstance3D.new()
+		star.mesh = star_mesh
+
+		var angle := deg_to_rad(120.0 * i)
+
+		star.position = Vector3(
+			cos(angle) * star_orbit_radius,
+			0.0,
+			sin(angle) * star_orbit_radius
+		)
+
+		_star_effect.add_child(star)
+
+
+# 星エフェクト削除
+func _remove_star_effect() -> void:
+	if _star_effect == null:
+		return
+
+	_star_effect.queue_free()
+	_star_effect = null
+
+
+# 見た目のモーション
+func _play_visual_motion(
+	target_position: Vector3,
+	target_rotation: Vector3,
+	duration: float
+) -> void:
+	if _visual_pivot == null:
+		return
+
+	# 前のTweenが残っていれば停止
+	if _visual_tween != null and _visual_tween.is_running():
+		_visual_tween.kill()
+
+	_visual_tween = create_tween()
+	_visual_tween.set_parallel(true)
+
+	_visual_tween.tween_property(
+		_visual_pivot,
+		"position",
+		target_position,
+		duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	_visual_tween.tween_property(
+		_visual_pivot,
+		"rotation",
+		target_rotation,
+		duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+# 通常姿勢に戻す
+func _reset_visual_motion(duration: float) -> void:
+	_play_visual_motion(
+		_base_visual_position,
+		_base_visual_rotation,
+		duration
+	)
+
+
+# ダメージ処理
+func take_damage(amount: int) -> void:
+	# 失神中に攻撃を受けたら死亡
+	if _current_state == EnemyState.UNCONSCIOUS:
+		defeated.emit(self)
+		return
+
+	health -= amount
+
+	# 被弾演出
+	if _damage_effect != null:
+		_damage_effect.play()
+
+	# プレイヤーに攻撃されたら追跡開始
+	_player_detected = true
+	_current_state = EnemyState.CHASE
+
+	# HPが0以下になったら失神
+	if health <= 0:
+		_start_unconscious()

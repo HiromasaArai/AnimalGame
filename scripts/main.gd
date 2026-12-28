@@ -5,6 +5,7 @@ const PlayerScript = preload("res://scripts/player.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const CreatureVisualScript = preload("res://scripts/creature_visual.gd")
+const CreatureVisualRedDarkScript = preload("res://scripts/creature_visual_red_dark.gd")
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -188,12 +189,25 @@ func create_enemy(
 	# 色を決定
 	var body_color := _get_enemy_color(color, density, origin)
 
+	# 使用する見た目クラス
+	var visual_script: Script = CreatureVisualScript
+
+	# 赤・濃・在来種
+	if (
+		color == EnemyScript.EnemyColor.RED
+		and density == EnemyScript.EnemyDensity.DARK
+		and origin == EnemyScript.EnemyOrigin.NATIVE
+	):
+		visual_script = CreatureVisualRedDarkScript
+
+
 	# 見た目を生成
 	_add_creature_visual(
 		enemy,
 		body_color,
 		Vector3(0.8, 0.75, 0.8),
-		body_color
+		body_color,
+		visual_script
 	)
 
 	# 当たり判定
@@ -258,7 +272,8 @@ func _add_creature_visual(
 	parent: Node3D,
 	color: Color,
 	size: Vector3,
-	meat_color: Color = Color(0.75, 0.30, 0.16)
+	meat_color: Color = Color(0.75, 0.30, 0.16),
+	visual_script: Script = CreatureVisualScript
 ) -> void:
 
 	# 見た目の動作用ノード
@@ -267,7 +282,7 @@ func _add_creature_visual(
 	parent.add_child(visual_pivot)
 
 	# 生物モデルを生成
-	var creature_visual = CreatureVisualScript.new()
+	var creature_visual = visual_script.new()
 	creature_visual.name = "CreatureVisual"
 
 	# 頭の色を設定

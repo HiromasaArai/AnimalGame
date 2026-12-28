@@ -94,7 +94,7 @@ func _setup_components() -> void:
 		&"creatures_enemy",
 		attack_range,
 		90.0,
-		1
+		5
 	)
 
 	# ロックオンマーカー

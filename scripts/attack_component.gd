@@ -12,7 +12,13 @@ var damage := 1
 var back_attack_multiplier := 3
 
 
-# 攻撃判定の初期化
+## 攻撃コンポーネントを初期化する。
+##
+## owner_node: 攻撃を行うキャラクター
+## target_group: 攻撃対象のグループ名
+## range_value: 攻撃が届く距離
+## angle_value: 攻撃可能な角度（度数）
+## damage_value: 基本ダメージ量
 func setup(
 	owner_node: Node3D,
 	target_group: StringName,

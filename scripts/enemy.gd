@@ -6,6 +6,7 @@ signal defeated(enemy: Node3D)
 const DamageEffectScript = preload("res://scripts/damage_effect.gd")
 const AttackComponentScript = preload("res://scripts/attack_component.gd")
 const DetectionConeScript = preload("res://scripts/detection_cone.gd")
+const DamageNumberScript = preload("res://scripts/damage_number.gd")
 
 # 敵の行動状態
 enum EnemyState {
@@ -509,6 +510,9 @@ func _reset_visual_motion(duration: float) -> void:
 
 # ダメージ処理
 func take_damage(amount: int) -> void:
+	# ダメージ数値を表示
+	DamageNumberScript.show_damage(self, amount)
+
 	# 失神中に攻撃を受けたら死亡
 	if _current_state == EnemyState.UNCONSCIOUS:
 		defeated.emit(self)

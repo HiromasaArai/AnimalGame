@@ -6,6 +6,7 @@ signal died
 const DamageEffectScript = preload("res://scripts/damage_effect.gd")
 const DetectionConeScript = preload("res://scripts/detection_cone.gd")
 const AttackComponentScript = preload("res://scripts/attack_component.gd")
+const DamageNumberScript = preload("res://scripts/damage_number.gd")
 
 @export var move_speed := 5.5
 @export var attack_range := 2.0
@@ -435,6 +436,9 @@ func grow_from_meat() -> void:
 
 # ダメージ処理
 func take_damage(amount: int) -> void:
+	# ダメージ数値を表示
+	DamageNumberScript.show_damage(self, amount)
+
 	health -= amount
 
 	# 被弾演出

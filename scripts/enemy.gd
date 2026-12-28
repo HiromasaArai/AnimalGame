@@ -152,8 +152,9 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	# プレイヤーの方向を向く
-	_face_player()
+	# 待機・追跡中だけプレイヤーの方向を向く
+	if _current_state == EnemyState.IDLE or _current_state == EnemyState.CHASE:
+		_face_player()
 
 	# 状態に応じた行動
 	match _current_state:

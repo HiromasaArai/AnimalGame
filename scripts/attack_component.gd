@@ -1,3 +1,4 @@
+
 extends RefCounted
 
 var _owner_node: Node3D
@@ -6,6 +7,9 @@ var _target_group: StringName
 var attack_range := 2.0
 var attack_angle := 90.0
 var damage := 1
+
+# 背後攻撃のダメージ倍率
+var back_attack_multiplier := 3
 
 
 # 攻撃判定の初期化
@@ -88,7 +92,24 @@ func attack() -> Node3D:
 
 	# 対象にダメージを与える
 	if nearest != null and nearest.has_method("take_damage"):
-		nearest.take_damage(damage)
+		var final_damage := damage
+
+		# 対象の背後から攻撃しているか判定
+		var target_forward := -nearest.global_transform.basis.z
+		target_forward.y = 0.0
+
+		var attacker_direction := _owner_node.global_position - nearest.global_position
+		attacker_direction.y = 0.0
+
+		if target_forward.length_squared() > 0.0001 and attacker_direction.length_squared() > 0.0001:
+			target_forward = target_forward.normalized()
+			attacker_direction = attacker_direction.normalized()
+
+			# 内積が0未満なら対象の背後
+			if target_forward.dot(attacker_direction) < 0.0:
+				final_damage *= back_attack_multiplier
+
+		nearest.take_damage(final_damage)
 		return nearest
 
 	return null

@@ -152,33 +152,135 @@ func _make_enemies() -> void:
 
 		enemy.defeated.connect(_on_enemy_defeated)
 		enemies.append(enemy)
+		
+	# 赤・濃・在来種
+	create_enemy(
+		EnemyScript.EnemyColor.RED,
+		EnemyScript.EnemyDensity.DARK,
+		EnemyScript.EnemyOrigin.NATIVE
+	)
 
+
+# 分類に応じた敵を生成
+func create_enemy(
+	color: int,
+	density: int,
+	origin: int
+) -> CharacterBody3D:
+
+	var enemy := CharacterBody3D.new()
+	enemy.name = "ClassifiedEnemy"
+	enemy.set_script(EnemyScript)
+
+	# 分類情報を設定
+	enemy.enemy_color = color
+	enemy.enemy_density = density
+	enemy.enemy_origin = origin
+
+	# プレイヤーを設定
+	enemy.player = player
+
+	# 配置位置
+	enemy.position = Vector3(0, 0.7, -4)
+
+	add_child(enemy)
+
+	# 色を決定
+	var body_color := _get_enemy_color(color, density, origin)
+
+	# 見た目を生成
+	_add_creature_visual(
+		enemy,
+		body_color,
+		Vector3(0.8, 0.75, 0.8),
+		body_color
+	)
+
+	# 当たり判定
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+
+	capsule.radius = 0.38
+	capsule.height = 1.1
+
+	collider.shape = capsule
+	enemy.add_child(collider)
+
+	# 撃破イベント
+	enemy.defeated.connect(_on_enemy_defeated)
+
+	enemies.append(enemy)
+
+	return enemy
+
+
+# 分類に応じた色を取得
+func _get_enemy_color(
+	color: int,
+	density: int,
+	origin: int
+) -> Color:
+
+	# 外来種は白色
+	if origin == EnemyScript.EnemyOrigin.FOREIGN:
+		return Color(0.9, 0.9, 0.9)
+
+	# 基本色
+	var base_color: Color
+
+	match color:
+		EnemyScript.EnemyColor.RED:
+			base_color = Color(0.85, 0.15, 0.15)
+
+		EnemyScript.EnemyColor.BLUE:
+			base_color = Color(0.15, 0.3, 0.85)
+
+		EnemyScript.EnemyColor.YELLOW:
+			base_color = Color(0.9, 0.75, 0.1)
+
+		EnemyScript.EnemyColor.PURPLE:
+			base_color = Color(0.55, 0.2, 0.75)
+
+		EnemyScript.EnemyColor.GRAY:
+			base_color = Color(0.5, 0.5, 0.5)
+
+		_:
+			base_color = Color.WHITE
+
+	# 濃淡
+	if density == EnemyScript.EnemyDensity.DARK:
+		return base_color.darkened(0.3)
+
+	return base_color.lightened(0.3)
 
 
 func _add_creature_visual(
 	parent: Node3D,
 	color: Color,
-	size: Vector3
+	size: Vector3,
+	meat_color: Color = Color(0.75, 0.30, 0.16)
 ) -> void:
+
 	# 見た目の動作用ノード
 	var visual_pivot := Node3D.new()
 	visual_pivot.name = "VisualPivot"
 	parent.add_child(visual_pivot)
 
-	# 新しい生物モデルを生成
+	# 生物モデルを生成
 	var creature_visual = CreatureVisualScript.new()
 	creature_visual.name = "CreatureVisual"
 
 	# 頭の色を設定
 	creature_visual.head_color = color
 
+	# 肉の板の色を設定
+	creature_visual.meat_color = meat_color
+
 	# キャラクターの大きさを設定
-	# 頭の立方体形状を維持するため、均等に拡大縮小する
 	var scale_value := size.x
 	creature_visual.scale = Vector3.ONE * scale_value
 
 	visual_pivot.add_child(creature_visual)
-
 
 
 func _make_ui() -> void:

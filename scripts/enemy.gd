@@ -18,6 +18,30 @@ enum EnemyState {
 	UNCONSCIOUS
 }
 
+# 敵の分類
+enum EnemyColor {
+	RED,
+	BLUE,
+	YELLOW,
+	PURPLE,
+	GRAY
+}
+
+enum EnemyDensity {
+	DARK,
+	LIGHT
+}
+
+enum EnemyOrigin {
+	NATIVE,
+	FOREIGN
+}
+
+# 個体の分類情報
+var enemy_color: EnemyColor = EnemyColor.RED
+var enemy_density: EnemyDensity = EnemyDensity.DARK
+var enemy_origin: EnemyOrigin = EnemyOrigin.NATIVE
+
 var player: Node3D
 
 var health := 2

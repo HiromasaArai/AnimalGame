@@ -59,9 +59,12 @@ var detection_vertical_angle := 60.0
 var detection_range := 8.0
 
 # 攻撃モーションの時間
+# 攻撃前の予備動作時間
 var wind_up_duration := 0.3
+# 攻撃動作の時間
 var attack_duration := 0.15
-var recovery_duration := 0.4
+# 攻撃後の硬直時間
+var recovery_duration := 1.0
 
 var _damage_effect
 var _attack_component
@@ -100,6 +103,10 @@ var star_orbit_radius := 0.4
 # プレイヤー発見状態
 var _player_detected := false
 
+# 地中の位置表示
+var _underground_shadow: MeshInstance3D
+var underground_shadow_radius := 0.6
+var underground_shadow_height := 0.03
 
 func _ready() -> void:
 	add_to_group("creatures_enemy")
@@ -188,8 +195,13 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	# 待機・追跡中だけプレイヤーの方向を向く
-	if _current_state == EnemyState.IDLE or _current_state == EnemyState.CHASE:
+	# プレイヤーの方向を向く
+	if (
+		_current_state == EnemyState.IDLE
+		or _current_state == EnemyState.CHASE
+		or _current_state == EnemyState.BURROW
+		or _current_state == EnemyState.UNDERGROUND_CHASE
+	):
 		_face_player()
 
 	# 状態に応じた行動
@@ -299,6 +311,10 @@ func _start_burrow() -> void:
 	if collider != null:
 		collider.set_deferred("disabled", true)
 
+	# 地中の位置表示
+	_create_underground_shadow()
+	_underground_shadow.visible = true
+
 
 # 潜行動作
 func _process_burrow(delta: float) -> void:
@@ -357,6 +373,10 @@ func _start_emerge_attack() -> void:
 		_base_visual_rotation + Vector3(deg_to_rad(-12.0), 0.0, 0.0),
 		emerge_duration
 	)
+
+	# 地中の位置表示を消す
+	if _underground_shadow != null:
+		_underground_shadow.visible = false
 
 
 # 飛び出し攻撃の処理
@@ -680,3 +700,41 @@ func _can_use_burrow_attack() -> bool:
 		and enemy_density == EnemyDensity.LIGHT
 		and enemy_origin == EnemyOrigin.FOREIGN
 	)
+
+
+## 地中潜行中の位置を示す影を生成する。
+func _create_underground_shadow() -> void:
+	if _underground_shadow != null:
+		return
+
+	_underground_shadow = MeshInstance3D.new()
+	_underground_shadow.name = "UndergroundShadow"
+
+	# 円形メッシュ
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = underground_shadow_radius
+	mesh.bottom_radius = underground_shadow_radius
+	mesh.height = 0.01
+	mesh.radial_segments = 48
+
+	_underground_shadow.mesh = mesh
+
+	# 黒い半透明マテリアル
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.0, 0.0, 0.0, 0.55)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_underground_shadow.material_override = material
+
+	# 地面に配置
+	_underground_shadow.position = Vector3(
+		0.0,
+		underground_shadow_height,
+		0.0
+	)
+
+	_underground_shadow.visible = false
+
+	add_child(_underground_shadow)

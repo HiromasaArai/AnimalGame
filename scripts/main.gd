@@ -11,6 +11,9 @@ const CreatureVisualBlueLightScript = preload(
 )
 const StageScript = preload("res://scripts/stage.gd")
 
+# カメラ視点の最大段階
+const CAMERA_VIEW_MAX_LEVEL := 2
+
 var player: CharacterBody3D
 var camera: Camera3D
 var status_label: Label
@@ -25,7 +28,12 @@ var pause_menu: CanvasLayer
 # Z：プレイヤーの初期位置より後方
 # Vector3(0, 100, 9)
 # Vector3(0, 10, 9)
-var camera_offset := Vector3(0, 9, 9)
+# カメラの追従位置
+var camera_offset := Vector3(0, 3, 3)
+
+# カメラ視点の段階（0～2）
+var camera_view_level := 0
+
 
 func _ready() -> void:
 	_make_world()
@@ -378,3 +386,30 @@ func _on_player_died() -> void:
 
 	# ゲームオーバー時はポーズメニューを開かない
 	restart_button.visible = true
+
+
+## カメラ視点のキー入力を処理する。
+func _unhandled_key_input(event: InputEvent) -> void:
+	# キーが押されたときだけ処理する
+	if not event is InputEventKey:
+		return
+
+	if not event.pressed or event.echo:
+		return
+
+	# Qキー：カメラを遠ざける
+	if event.keycode == KEY_Q:
+		if camera_view_level < CAMERA_VIEW_MAX_LEVEL:
+			camera_view_level += 1
+
+	# Eキー：カメラを近づける
+	elif event.keycode == KEY_E:
+		if camera_view_level > 0:
+			camera_view_level -= 1
+
+	# カメラ位置を更新
+	camera_offset = Vector3(
+		0,
+		3 + camera_view_level * 3,
+		3 + camera_view_level * 3
+	)

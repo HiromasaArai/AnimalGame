@@ -9,6 +9,7 @@ const CreatureVisualRedDarkScript = preload("res://scripts/creature_visual_red_d
 const CreatureVisualBlueLightScript = preload(
     "res://scripts/creature_visual_blue_light.gd"
 )
+const StageScript = preload("res://scripts/stage.gd")
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -45,7 +46,9 @@ func _process(_delta: float) -> void:
 	_update_ui()
 
 
+## ゲームのワールド環境を生成する。
 func _make_world() -> void:
+	# 環境設定
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 
@@ -58,37 +61,17 @@ func _make_world() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
+	# 太陽光
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -25, 0)
 	sun.light_energy = 1.4
 	add_child(sun)
 
-	var floor_body := StaticBody3D.new()
-	floor_body.name = "Ground"
+	# ステージを生成
+	var stage := StageScript.new()
+	add_child(stage)
 
-	var floor_mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(30, 0.5, 30)
-
-	floor_mesh.mesh = box
-
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.25, 0.32, 0.22)
-	floor_mat.roughness = 1.0
-
-	floor_mesh.material_override = floor_mat
-	floor_body.add_child(floor_mesh)
-
-	var floor_shape := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = box.size
-
-	floor_shape.shape = shape
-	floor_body.add_child(floor_shape)
-
-	floor_body.position.y = -0.25
-	add_child(floor_body)
-
+	# カメラ
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 11, 9)
 	camera.current = true

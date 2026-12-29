@@ -17,9 +17,15 @@ var status_label: Label
 var enemies: Array[Node3D] = []
 var meat_count := 0
 var restart_button: Button
-
 var pause_menu: CanvasLayer
 
+# カメラの初期位置
+# X：左右中央
+# Y：高さ
+# Z：プレイヤーの初期位置より後方
+# Vector3(0, 100, 9)
+# Vector3(0, 10, 9)
+var camera_offset := Vector3(0, 9, 9)
 
 func _ready() -> void:
 	_make_world()
@@ -32,12 +38,13 @@ func _ready() -> void:
 	add_child(pause_menu)
 
 
+## 毎フレーム実行される処理
 func _process(_delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(camera):
 		var target := player.global_position + Vector3(0, 0.8, 0)
-
+		
 		camera.global_position = camera.global_position.lerp(
-			target + Vector3(0, 10, 9),
+			target + camera_offset,
 			0.08
 		)
 
@@ -73,8 +80,14 @@ func _make_world() -> void:
 
 	# カメラ
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 11, 9)
-	camera.current = true
+	# カメラの初期位置
+	# X：左右中央
+	# Y：高さ
+	# Z：プレイヤーの初期位置より後方
+	camera.position = Vector3(0, 100, 100)
+	# このカメラを使用するか
+	camera.current = false
+	# 視野角（画角）
 	camera.fov = 55
 	add_child(camera)
 
@@ -107,10 +120,7 @@ func _make_player() -> void:
 
 func _make_enemies() -> void:
 	var positions := [
-		Vector3(4, 0.7, 2),
-		Vector3(-5, 0.7, -2),
-		Vector3(3, 0.7, -6),
-		Vector3(-4, 0.7, 5)
+		Vector3(10, 0, 0)
 	]
 
 	for i in positions.size():

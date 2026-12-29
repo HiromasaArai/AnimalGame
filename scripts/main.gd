@@ -6,6 +6,9 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const PauseMenuScript = preload("res://scripts/pause_menu.gd")
 const CreatureVisualScript = preload("res://scripts/creature_visual.gd")
 const CreatureVisualRedDarkScript = preload("res://scripts/creature_visual_red_dark.gd")
+const CreatureVisualBlueLightScript = preload(
+    "res://scripts/creature_visual_blue_light.gd"
+)
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -158,15 +161,28 @@ func _make_enemies() -> void:
 	create_enemy(
 		EnemyScript.EnemyColor.RED,
 		EnemyScript.EnemyDensity.DARK,
-		EnemyScript.EnemyOrigin.NATIVE
+		EnemyScript.EnemyOrigin.NATIVE,
+		Vector3(0, 0.7, -4)
+	)
+	
+	# 青・淡・外来種
+	create_enemy(
+		EnemyScript.EnemyColor.BLUE,
+		EnemyScript.EnemyDensity.LIGHT,
+		EnemyScript.EnemyOrigin.FOREIGN,
+		Vector3(3, 0.7, -4)
 	)
 
-
-# 分類に応じた敵を生成
+## 分類に応じた敵を生成する。
+## [param color] 色（赤、青、黄、紫、灰）
+## [param density] 濃淡
+## [param origin] 在来種/外来種（白）
+## [param spawn_position] 生成する敵のポジション
 func create_enemy(
 	color: int,
 	density: int,
-	origin: int
+	origin: int,
+	spawn_position: Vector3
 ) -> CharacterBody3D:
 
 	var enemy := CharacterBody3D.new()
@@ -182,7 +198,7 @@ func create_enemy(
 	enemy.player = player
 
 	# 配置位置
-	enemy.position = Vector3(0, 0.7, -4)
+	enemy.position = spawn_position
 
 	add_child(enemy)
 
@@ -192,14 +208,18 @@ func create_enemy(
 	# 使用する見た目クラス
 	var visual_script: Script = CreatureVisualScript
 
-	# 赤・濃・在来種
 	if (
 		color == EnemyScript.EnemyColor.RED
 		and density == EnemyScript.EnemyDensity.DARK
-		and origin == EnemyScript.EnemyOrigin.NATIVE
 	):
+		# 濃赤翼類
 		visual_script = CreatureVisualRedDarkScript
-
+	elif (
+		color == EnemyScript.EnemyColor.BLUE
+		and density == EnemyScript.EnemyDensity.LIGHT
+	):
+		# 淡青爬類
+		visual_script = CreatureVisualBlueLightScript
 
 	# 見た目を生成
 	_add_creature_visual(

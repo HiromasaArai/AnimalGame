@@ -34,11 +34,26 @@ var camera_offset := Vector3(0, 100, 3)
 # カメラ視点の段階（0～2）
 var camera_view_level := 0
 
+# エリア管理
+var area_container: Node3D
+var current_area_id := 1
+
+# エリアの開始位置
+const AREA_SPAWN_POSITION := Vector3(-30, 0.9, 0)
+
+# ゲートの配置位置
+const GATE_POSITION := Vector3(30, 1.5, 0)
+
 
 func _ready() -> void:
+	# エリアを格納するノード
+	area_container = Node3D.new()
+	area_container.name = "AreaContainer"
+	add_child(area_container)
+
 	_make_world()
 	_make_player()
-	_make_enemies()
+	_load_area(1)
 	_make_ui()
 
 	# ポーズ画面を生成
@@ -82,10 +97,6 @@ func _make_world() -> void:
 	sun.light_energy = 1.4
 	add_child(sun)
 
-	# ステージを生成
-	var stage := StageScript.new()
-	add_child(stage)
-
 	# カメラ
 	camera = Camera3D.new()
 	# カメラの初期位置
@@ -126,61 +137,180 @@ func _make_player() -> void:
 	player.died.connect(_on_player_died)
 
 
-func _make_enemies() -> void:
-	var positions := [
-		Vector3(10, 0, 0)
-	]
+## 指定したエリアを読み込む。
+## [param area_id] 読み込むエリア番号
+func _load_area(area_id: int) -> void:
 
-	for i in positions.size():
-		var enemy := CharacterBody3D.new()
-		enemy.name = "Grazer_%d" % i
-		enemy.set_script(EnemyScript)
-		enemy.position = positions[i]
-		enemy.player = player
+	current_area_id = area_id
+	enemies.clear()
 
-		add_child(enemy)
+	# 現在のエリアを削除
+	for child in area_container.get_children():
+		child.free()
 
-		_add_creature_visual(
-			enemy,
-			Color(0.72, 0.48, 0.25),
-			Vector3(0.8, 0.75, 0.8)
-		)
+	# ステージを生成
+	var stage := StageScript.new()
+	stage.name = "Stage"
+	area_container.add_child(stage)
 
-		var collider := CollisionShape3D.new()
-		var capsule := CapsuleShape3D.new()
+	# エリアごとの敵を配置
+	if area_id == 1:
+		_create_area_01_enemies()
+	else:
+		_create_area_02_enemies()
 
-		capsule.radius = 0.38
-		capsule.height = 1.1
+	# ゲートを生成
+	_create_gate()
 
-		collider.shape = capsule
-		enemy.add_child(collider)
+	# プレイヤーの開始位置
+	if area_id == 1:
+		player.position = Vector3(0, 0.9, 0)
+	else:
+		player.position = AREA_SPAWN_POSITION
 
-		enemy.defeated.connect(_on_enemy_defeated)
-		enemies.append(enemy)
-		
-	# 赤・濃・在来種
+	# 移動速度をリセット
+	player.velocity = Vector3.ZERO
+
+
+## エリア1の敵を生成する。
+func _create_area_01_enemies() -> void:
+
 	create_enemy(
 		EnemyScript.EnemyColor.RED,
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.NATIVE,
 		Vector3(0, 0.7, -4)
 	)
-	
-	# 青・淡・外来種
+
 	create_enemy(
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.FOREIGN,
 		Vector3(15, 0.7, -4)
 	)
-	
-		# 青・淡・在来種
+
 	create_enemy(
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.NATIVE,
 		Vector3(8, 0.7, -4)
 	)
+
+
+## エリア2の敵を生成する。
+func _create_area_02_enemies() -> void:
+
+	create_enemy(
+		EnemyScript.EnemyColor.YELLOW,
+		EnemyScript.EnemyDensity.DARK,
+		EnemyScript.EnemyOrigin.NATIVE,
+		Vector3(0, 0.7, -4)
+	)
+
+	create_enemy(
+		EnemyScript.EnemyColor.PURPLE,
+		EnemyScript.EnemyDensity.LIGHT,
+		EnemyScript.EnemyOrigin.NATIVE,
+		Vector3(12, 0.7, 3)
+	)
+
+	create_enemy(
+		EnemyScript.EnemyColor.GRAY,
+		EnemyScript.EnemyDensity.DARK,
+		EnemyScript.EnemyOrigin.FOREIGN,
+		Vector3(20, 0.7, -3)
+	)
+
+
+## エリア移動用のゲートを生成する。
+func _create_gate() -> void:
+
+	var gate := Area3D.new()
+	gate.name = "AreaGate"
+	gate.position = GATE_POSITION
+	area_container.add_child(gate)
+
+	# ゲートの検知範囲
+	var collision := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+
+	box_shape.size = Vector3(3, 3, 3)
+
+	collision.shape = box_shape
+	gate.add_child(collision)
+
+	# ゲートの見た目
+	var frame_material := StandardMaterial3D.new()
+	frame_material.albedo_color = Color(0.15, 0.65, 0.95)
+	frame_material.emission_enabled = true
+	frame_material.emission = Color(0.1, 0.4, 1.0)
+	frame_material.emission_energy_multiplier = 2.0
+
+	# 左側の柱
+	_add_gate_frame_piece(
+		gate,
+		Vector3(-1.2, 0, 0),
+		Vector3(0.3, 3, 0.3),
+		frame_material
+	)
+
+	# 右側の柱
+	_add_gate_frame_piece(
+		gate,
+		Vector3(1.2, 0, 0),
+		Vector3(0.3, 3, 0.3),
+		frame_material
+	)
+
+	# 上側の梁
+	_add_gate_frame_piece(
+		gate,
+		Vector3(0, 1.35, 0),
+		Vector3(2.7, 0.3, 0.3),
+		frame_material
+	)
+
+	# プレイヤーが入ったときの処理
+	gate.body_entered.connect(_on_gate_body_entered)
+
+
+## ゲートの部品を追加する。
+## [param gate] ゲートの親ノード
+## [param piece_position] 部品の位置
+## [param piece_size] 部品の大きさ
+## [param material] 部品のマテリアル
+func _add_gate_frame_piece(
+	gate: Area3D,
+	piece_position: Vector3,
+	piece_size: Vector3,
+	material: StandardMaterial3D
+) -> void:
+
+	var mesh_instance := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+
+	box_mesh.size = piece_size
+	mesh_instance.mesh = box_mesh
+	mesh_instance.material_override = material
+	mesh_instance.position = piece_position
+
+	gate.add_child(mesh_instance)
+
+
+## ゲートに入ったときの処理。
+## [param body] ゲートに入った物体
+func _on_gate_body_entered(body: Node3D) -> void:
+
+	# プレイヤー以外は無視する
+	if body != player:
+		return
+
+	# エリアを切り替える
+	if current_area_id == 1:
+		_load_area(2)
+	else:
+		_load_area(1)
+
 
 ## 分類に応じた敵を生成する。
 ## [param color] 色（赤、青、黄、紫、灰）
@@ -209,7 +339,7 @@ func create_enemy(
 	# 配置位置
 	enemy.position = spawn_position
 
-	add_child(enemy)
+	area_container.add_child(enemy)
 
 	# 色を決定
 	var body_color := _get_enemy_color(color, density, origin)
@@ -386,6 +516,7 @@ func _on_enemy_defeated(enemy: Node3D) -> void:
 		player.grow_from_meat()
 
 	if is_instance_valid(enemy):
+		enemies.erase(enemy)
 		enemy.queue_free()
 
 

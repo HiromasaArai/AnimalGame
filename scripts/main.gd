@@ -29,7 +29,7 @@ var pause_menu: CanvasLayer
 # Vector3(0, 100, 9)
 # Vector3(0, 10, 9)
 # カメラの追従位置
-var camera_offset := Vector3(0, 3, 3)
+var camera_offset := Vector3(0, 100, 3)
 
 # カメラ視点の段階（0～2）
 var camera_view_level := 0
@@ -172,6 +172,14 @@ func _make_enemies() -> void:
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.FOREIGN,
 		Vector3(3, 0.7, -4)
+	)
+	
+		# 青・淡・在来種
+	create_enemy(
+		EnemyScript.EnemyColor.BLUE,
+		EnemyScript.EnemyDensity.LIGHT,
+		EnemyScript.EnemyOrigin.NATIVE,
+		Vector3(8, 0.7, -4)
 	)
 
 ## 分類に応じた敵を生成する。

@@ -146,7 +146,7 @@ func _load_area(area_id: int) -> void:
 
 	# 現在のエリアを削除
 	for child in area_container.get_children():
-		child.free()
+		child.queue_free()
 
 	# ステージを生成
 	var stage := StageScript.new()

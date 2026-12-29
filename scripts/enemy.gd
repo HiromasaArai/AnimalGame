@@ -15,7 +15,10 @@ enum EnemyState {
 	WIND_UP,
 	ATTACK,
 	RECOVERY,
-	UNCONSCIOUS
+	UNCONSCIOUS,
+	BURROW,
+	UNDERGROUND_CHASE,
+	EMERGE_ATTACK
 }
 
 # 敵の分類
@@ -79,6 +82,14 @@ var _attack_timer := 0.0
 # 失神設定
 var unconscious_duration := 5.0
 var _unconscious_timer := 0.0
+
+# 地中潜行状態
+var is_underground := false
+
+# 潜行攻撃の設定
+var burrow_duration := 0.5
+var underground_speed := 4.0
+var emerge_duration := 0.25
 
 # 失神時の星エフェクト
 var _star_effect: Node3D
@@ -198,6 +209,15 @@ func _physics_process(delta: float) -> void:
 		EnemyState.RECOVERY:
 			_process_recovery(delta)
 
+		EnemyState.BURROW:
+			_process_burrow(delta)
+
+		EnemyState.UNDERGROUND_CHASE:
+			_process_underground_chase(delta)
+
+		EnemyState.EMERGE_ATTACK:
+			_process_emerge_attack(delta)
+
 	# 重力
 	velocity.y -= 22.0 * delta
 	move_and_slide()
@@ -243,7 +263,10 @@ func _process_chase(delta: float) -> void:
 		velocity.z = 0.0
 
 		if _attack_timer <= 0.0:
-			_start_wind_up()
+			if _can_use_burrow_attack():
+				_start_burrow()
+			else:
+				_start_wind_up()
 
 		return
 
@@ -252,6 +275,99 @@ func _process_chase(delta: float) -> void:
 
 	velocity.x = move_direction.x * move_speed
 	velocity.z = move_direction.z * move_speed
+
+
+# 潜行開始
+func _start_burrow() -> void:
+	_current_state = EnemyState.BURROW
+	_state_timer = burrow_duration
+
+	_attack_timer = attack_cooldown
+
+	is_underground = true
+
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	# 見た目を非表示
+	if _visual_pivot != null:
+		_visual_pivot.visible = false
+
+	# 当たり判定を無効化
+	var collider := get_node_or_null("CollisionShape3D") as CollisionShape3D
+
+	if collider != null:
+		collider.set_deferred("disabled", true)
+
+
+# 潜行動作
+func _process_burrow(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	_state_timer -= delta
+
+	if _state_timer <= 0.0:
+		_current_state = EnemyState.UNDERGROUND_CHASE
+
+
+# 地中追跡
+func _process_underground_chase(delta: float) -> void:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+
+	if offset.length() <= attack_range:
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+		_start_emerge_attack()
+		return
+
+	var direction := offset.normalized()
+
+	velocity.x = direction.x * underground_speed
+	velocity.z = direction.z * underground_speed
+
+
+# 飛び出し攻撃開始
+func _start_emerge_attack() -> void:
+	_current_state = EnemyState.EMERGE_ATTACK
+	_state_timer = emerge_duration
+
+	# 地上に復帰
+	is_underground = false
+
+	# 見た目を表示
+	if _visual_pivot != null:
+		_visual_pivot.visible = true
+
+	# 当たり判定を復帰
+	var collider := get_node_or_null("CollisionShape3D") as CollisionShape3D
+
+	if collider != null:
+		collider.set_deferred("disabled", false)
+
+	# 身体を下から突き上げる演出
+	_play_visual_motion(
+		Vector3(
+			_base_visual_position.x,
+			_base_visual_position.y + 0.35,
+			_base_visual_position.z
+		),
+		_base_visual_rotation + Vector3(deg_to_rad(-12.0), 0.0, 0.0),
+		emerge_duration
+	)
+
+
+# 飛び出し攻撃の処理
+func _process_emerge_attack(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	_state_timer -= delta
+
+	if _state_timer <= 0.0:
+		_start_attack()
 
 
 # 攻撃予備動作開始
@@ -555,3 +671,12 @@ func take_damage(amount: int) -> void:
 	# HPが0以下になったら失神
 	if health <= 0:
 		_start_unconscious()
+
+
+## 地中潜行攻撃を使用する敵か判定する。
+func _can_use_burrow_attack() -> bool:
+	return (
+		enemy_color == EnemyColor.BLUE
+		and enemy_density == EnemyDensity.LIGHT
+		and enemy_origin == EnemyOrigin.FOREIGN
+	)

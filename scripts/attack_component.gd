@@ -66,6 +66,13 @@ func attack() -> Node3D:
 
 		var target := node as Node3D
 
+		# 地中にいる敵は攻撃対象から除外
+		if (
+			target.is_in_group("creatures_enemy")
+			and target.get("is_underground") == true
+		):
+			continue
+
 		# 攻撃者から対象への方向と距離
 		var offset := target.global_position - _owner_node.global_position
 		var distance := offset.length()

@@ -171,7 +171,7 @@ func _make_enemies() -> void:
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.FOREIGN,
-		Vector3(3, 0.7, -4)
+		Vector3(15, 0.7, -4)
 	)
 	
 		# 青・淡・在来種

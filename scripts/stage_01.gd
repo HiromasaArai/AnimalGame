@@ -52,7 +52,8 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.RED,
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(0, 0.7, -4)
+		Vector3(0, 0.7, -4),
+		"E001"
 	)
 
 	# 青・淡・外来種
@@ -60,7 +61,8 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.FOREIGN,
-		Vector3(15, 0.7, -4)
+		Vector3(15, 0.7, -4),
+		""
 	)
 
 	# 青・淡・在来種
@@ -68,5 +70,6 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(8, 0.7, -4)
+		Vector3(8, 0.7, -4),
+		""
 	)

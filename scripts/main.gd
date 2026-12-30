@@ -79,17 +79,28 @@ func _process(_delta: float) -> void:
 	_update_ui()
 
 
+
 ## ゲームのワールド環境を生成する。
 func _make_world() -> void:
 	# 環境設定
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 
+	# 背景色
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.12, 0.16, 0.19)
+
+	# 環境光
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.65, 0.68, 0.72)
 	env.ambient_light_energy = 0.8
+
+	# 距離フォグ
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.12, 0.16, 0.19)
+	env.fog_light_energy = 0.8
+	env.fog_density = 0.008
+	env.fog_sky_affect = 0.5
 
 	world_env.environment = env
 	add_child(world_env)
@@ -102,14 +113,8 @@ func _make_world() -> void:
 
 	# カメラ
 	camera = Camera3D.new()
-	# カメラの初期位置
-	# X：左右中央
-	# Y：高さ
-	# Z：プレイヤーの初期位置より後方
-	camera.position = Vector3(0, 100, 100)
-	# このカメラを使用するか
+	camera.position = camera_offset
 	camera.current = false
-	# 視野角（画角）
 	camera.fov = 55
 	add_child(camera)
 
@@ -187,18 +192,21 @@ func _load_area(area_id: int) -> void:
 ## [param density] 敵の濃淡
 ## [param origin] 在来種・外来種
 ## [param spawn_position] 敵の配置位置
+## [param debug_id] デバッグ用識別番号
 func _on_enemy_spawn_requested(
 	color: int,
 	density: int,
 	origin: int,
-	spawn_position: Vector3
+	spawn_position: Vector3,
+	debug_id: String
 ) -> void:
 
 	create_enemy(
 		color,
 		density,
 		origin,
-		spawn_position
+		spawn_position,
+		debug_id
 	)
 
 
@@ -305,16 +313,21 @@ func _on_gate_body_entered(body: Node3D) -> void:
 ## [param density] 濃淡
 ## [param origin] 在来種/外来種（白）
 ## [param spawn_position] 生成する敵のポジション
+## [param debug_id] デバッグ用識別番号
 func create_enemy(
 	color: int,
 	density: int,
 	origin: int,
-	spawn_position: Vector3
+	spawn_position: Vector3,
+	debug_id: String = ""
 ) -> CharacterBody3D:
 
 	var enemy := CharacterBody3D.new()
 	enemy.name = "ClassifiedEnemy"
 	enemy.set_script(EnemyScript)
+
+	# デバッグ用識別番号
+	enemy.set_debug_id(debug_id)
 
 	# 分類情報を設定
 	enemy.enemy_color = color

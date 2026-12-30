@@ -2,12 +2,19 @@
 extends Node3D
 class_name Stage
 
-# 敵の配置を要求するシグナル
+## 敵の配置を要求するシグナル。
+##
+## [param color] 敵の基本色[br]
+## [param density] 敵の濃淡[br]
+## [param origin] 在来種・外来種の区分[br]
+## [param spawn_position] 敵の配置位置[br]
+## [param debug_id] デバッグ用識別番号。空文字の場合は表示しない。[br]
 signal enemy_spawn_requested(
 	color: int,
 	density: int,
 	origin: int,
-	spawn_position: Vector3
+	spawn_position: Vector3,
+	debug_id: String
 )
 
 # ステージ設定
@@ -255,7 +262,8 @@ func _create_boundary_edge(
 				)
 
 
-## 見えない壁を生成する。
+
+## 壁を生成する。
 func _create_wall(
 	wall_position: Vector3,
 	wall_size: Vector3
@@ -263,18 +271,35 @@ func _create_wall(
 
 	var wall := StaticBody3D.new()
 
-	# 床との接続部分を少し重ねる。
+	# 壁の位置
 	wall.position = Vector3(
 		wall_position.x,
 		wall_height / 2.0 - floor_thickness / 2.0,
 		wall_position.z
 	)
 
+	# 壁の見た目
+	var wall_mesh := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+
+	box_mesh.size = wall_size
+	wall_mesh.mesh = box_mesh
+
+	# 壁の色
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.12, 0.16, 0.20)
+	material.roughness = 1.0
+
+	wall_mesh.material_override = material
+	wall.add_child(wall_mesh)
+
+	# 当たり判定
 	var collision := CollisionShape3D.new()
 	var box_shape := BoxShape3D.new()
-	box_shape.size = wall_size
 
+	box_shape.size = wall_size
 	collision.shape = box_shape
+
 	wall.add_child(collision)
 
 	add_child(wall)

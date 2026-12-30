@@ -45,6 +45,12 @@ var enemy_color: EnemyColor = EnemyColor.RED
 var enemy_density: EnemyDensity = EnemyDensity.DARK
 var enemy_origin: EnemyOrigin = EnemyOrigin.NATIVE
 
+# デバッグ用識別番号
+var debug_id := ""
+
+# デバッグ用識別番号の表示
+var _debug_label: Label3D
+
 var player: Node3D
 
 var health := 2
@@ -108,10 +114,48 @@ var _underground_shadow: MeshInstance3D
 var underground_shadow_radius := 0.6
 var underground_shadow_height := 0.03
 
+
 func _ready() -> void:
 	add_to_group("creatures_enemy")
 
 	call_deferred("_setup_components")
+
+
+## デバッグ用識別番号を設定する。
+## [param value] 表示する識別番号。空文字の場合は非表示。
+func set_debug_id(value: String) -> void:
+
+	debug_id = value
+
+	# 既存のラベルを削除
+	if _debug_label != null:
+		_debug_label.queue_free()
+		_debug_label = null
+
+	# 空文字なら表示しない
+	if debug_id.is_empty():
+		return
+
+	# ラベルを生成
+	_debug_label = Label3D.new()
+	_debug_label.name = "DebugLabel"
+
+	# 表示する文字列
+	_debug_label.text = debug_id
+
+	# 表示位置
+	_debug_label.position = Vector3(0, 1.5, 0)
+
+	# 表示設定
+	_debug_label.font_size = 72
+	_debug_label.modulate = Color.WHITE
+	_debug_label.outline_size = 8
+	_debug_label.outline_modulate = Color.BLACK
+
+	# 常にカメラの方向を向く
+	_debug_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+
+	add_child(_debug_label)
 
 
 func _setup_components() -> void:

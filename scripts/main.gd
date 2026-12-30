@@ -39,6 +39,8 @@ var camera_view_level := 0
 var area_container: Node3D
 var current_area_id := 1
 
+var is_transitioning := false
+
 # エリアの開始位置
 const AREA_SPAWN_POSITION := Vector3(-30, 0.9, 0)
 
@@ -65,7 +67,7 @@ func _ready() -> void:
 ## 毎フレーム実行される処理
 func _process(_delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(camera):
-		var target := player.global_position + Vector3(0, 0.8, 0)
+		var target := player.global_position + camera_offset
 		
 		camera.global_position = camera.global_position.lerp(
 			target + camera_offset,
@@ -141,6 +143,7 @@ func _make_player() -> void:
 ## 指定したエリアを読み込む。
 ## [param area_id] 読み込むエリア番号
 func _load_area(area_id: int) -> void:
+	print("エリア切り替え：", current_area_id, " → ", area_id)
 
 	current_area_id = area_id
 	enemies.clear()
@@ -307,16 +310,24 @@ func _add_gate_frame_piece(
 ## ゲートに入ったときの処理。
 ## [param body] ゲートに入った物体
 func _on_gate_body_entered(body: Node3D) -> void:
-
-	# プレイヤー以外は無視する
 	if body != player:
 		return
 
-	# エリアを切り替える
+	# 切り替え中なら処理しない
+	if is_transitioning:
+		return
+
+	is_transitioning = true
+
 	if current_area_id == 1:
 		_load_area(2)
 	else:
 		_load_area(1)
+
+	# 1秒間、次の切り替えを禁止
+	await get_tree().create_timer(1.0).timeout
+
+	is_transitioning = false
 
 
 ## 分類に応じた敵を生成する。

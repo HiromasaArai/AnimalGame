@@ -40,6 +40,16 @@ func _create_floor() -> void:
 		Vector2(24, 24)
 	)
 
+	# 登録された床を生成
+	for region in _floor_regions:
+		var center := region.get_center()
+		var size := region.size
+
+		_create_floor_piece(
+			Vector3(center.x, -floor_thickness / 2.0, center.y),
+			Vector3(size.x, floor_thickness, size.y)
+		)
+
 
 ## エリア2の敵を配置する。
 func _ready() -> void:

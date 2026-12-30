@@ -27,13 +27,25 @@ func _create_floor() -> void:
 		Vector2(plaza_size / 2.0 + corridor_length / 2.0, 0),
 		Vector2(plaza_size, plaza_size)
 	)
+	
+	# 登録された床を生成
+	for region in _floor_regions:
+		var center := region.get_center()
+		var size := region.size
+
+		_create_floor_piece(
+			Vector3(center.x, -floor_thickness / 2.0, center.y),
+			Vector3(size.x, floor_thickness, size.y)
+		)
 
 
-## エリア1の敵を配置する。
 func _ready() -> void:
 
 	# ステージ構造を生成
 	create_stage()
+
+	print("Stage01: 床領域数 = ", _floor_regions.size())
+	print("Stage01: 子ノード数 = ", get_child_count())
 
 	# 赤・濃・在来種
 	enemy_spawn_requested.emit(

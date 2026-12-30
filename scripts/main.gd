@@ -10,6 +10,7 @@ const CreatureVisualBlueLightScript = preload(
     "res://scripts/creature_visual_blue_light.gd"
 )
 const StageScript = preload("res://scripts/stage.gd")
+const Stage02Script = preload("res://scripts/stage_02.gd")
 
 # カメラ視点の最大段階
 const CAMERA_VIEW_MAX_LEVEL := 2
@@ -148,8 +149,14 @@ func _load_area(area_id: int) -> void:
 	for child in area_container.get_children():
 		child.queue_free()
 
+	# エリアに応じたステージを選択
+	var stage_script: Script = StageScript
+
+	if area_id == 2:
+		stage_script = Stage02Script
+
 	# ステージを生成
-	var stage := StageScript.new()
+	var stage = stage_script.new()
 	stage.name = "Stage"
 	area_container.add_child(stage)
 
@@ -204,21 +211,21 @@ func _create_area_02_enemies() -> void:
 		EnemyScript.EnemyColor.YELLOW,
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(0, 0.7, -4)
+		Vector3(-30, 0.7, 0)
 	)
 
 	create_enemy(
 		EnemyScript.EnemyColor.PURPLE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(12, 0.7, 3)
+		Vector3(10, 0.7, 0)
 	)
 
 	create_enemy(
 		EnemyScript.EnemyColor.GRAY,
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.FOREIGN,
-		Vector3(20, 0.7, -3)
+		Vector3(50, 0.7, 0)
 	)
 
 

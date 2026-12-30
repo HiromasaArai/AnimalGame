@@ -2,6 +2,14 @@
 extends Node3D
 class_name Stage
 
+# 敵の配置を要求するシグナル
+signal enemy_spawn_requested(
+	color: int,
+	density: int,
+	origin: int,
+	spawn_position: Vector3
+)
+
 # ステージ設定
 @export var plaza_size := 30.0
 @export var corridor_length := 20.0

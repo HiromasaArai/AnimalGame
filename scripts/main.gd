@@ -9,7 +9,7 @@ const CreatureVisualRedDarkScript = preload("res://scripts/creature_visual_red_d
 const CreatureVisualBlueLightScript = preload(
     "res://scripts/creature_visual_blue_light.gd"
 )
-const StageScript = preload("res://scripts/stage.gd")
+const Stage01Script = preload("res://scripts/stage_01.gd")
 const Stage02Script = preload("res://scripts/stage_02.gd")
 
 # カメラ視点の最大段階
@@ -153,21 +153,21 @@ func _load_area(area_id: int) -> void:
 		child.queue_free()
 
 	# エリアに応じたステージを選択
-	var stage_script: Script = StageScript
+	var stage_script: Script
 
-	if area_id == 2:
+	if area_id == 1:
+		stage_script = Stage01Script
+	else:
 		stage_script = Stage02Script
 
 	# ステージを生成
 	var stage = stage_script.new()
 	stage.name = "Stage"
-	area_container.add_child(stage)
 
-	# エリアごとの敵を配置
-	if area_id == 1:
-		_create_area_01_enemies()
-	else:
-		_create_area_02_enemies()
+	# 敵配置の通知を受け取る
+	stage.enemy_spawn_requested.connect(_on_enemy_spawn_requested)
+
+	area_container.add_child(stage)
 
 	# ゲートを生成
 	_create_gate()
@@ -182,53 +182,23 @@ func _load_area(area_id: int) -> void:
 	player.velocity = Vector3.ZERO
 
 
-## エリア1の敵を生成する。
-func _create_area_01_enemies() -> void:
+## ステージからの敵配置要求を処理する。
+## [param color] 敵の色
+## [param density] 敵の濃淡
+## [param origin] 在来種・外来種
+## [param spawn_position] 敵の配置位置
+func _on_enemy_spawn_requested(
+	color: int,
+	density: int,
+	origin: int,
+	spawn_position: Vector3
+) -> void:
 
 	create_enemy(
-		EnemyScript.EnemyColor.RED,
-		EnemyScript.EnemyDensity.DARK,
-		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(0, 0.7, -4)
-	)
-
-	create_enemy(
-		EnemyScript.EnemyColor.BLUE,
-		EnemyScript.EnemyDensity.LIGHT,
-		EnemyScript.EnemyOrigin.FOREIGN,
-		Vector3(15, 0.7, -4)
-	)
-
-	create_enemy(
-		EnemyScript.EnemyColor.BLUE,
-		EnemyScript.EnemyDensity.LIGHT,
-		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(8, 0.7, -4)
-	)
-
-
-## エリア2の敵を生成する。
-func _create_area_02_enemies() -> void:
-
-	create_enemy(
-		EnemyScript.EnemyColor.YELLOW,
-		EnemyScript.EnemyDensity.DARK,
-		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(-30, 0.7, 0)
-	)
-
-	create_enemy(
-		EnemyScript.EnemyColor.PURPLE,
-		EnemyScript.EnemyDensity.LIGHT,
-		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(10, 0.7, 0)
-	)
-
-	create_enemy(
-		EnemyScript.EnemyColor.GRAY,
-		EnemyScript.EnemyDensity.DARK,
-		EnemyScript.EnemyOrigin.FOREIGN,
-		Vector3(50, 0.7, 0)
+		color,
+		density,
+		origin,
+		spawn_position
 	)
 
 

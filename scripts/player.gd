@@ -510,16 +510,25 @@ func _on_attack_hit() -> void:
 
 
 # 攻撃対象表示マーカーを生成する
+# 攻撃対象表示マーカーを生成する
 func _create_attack_target_marker() -> void:
 	_attack_target_marker = Label3D.new()
 	_attack_target_marker.text = "▼"
-	_attack_target_marker.font_size = 48
+
+	# 文字の大きさ
+	_attack_target_marker.font_size = 64
+	_attack_target_marker.pixel_size = 0.015
+
+	# 文字の色と縁取り
 	_attack_target_marker.modulate = Color.YELLOW
-	_attack_target_marker.outline_size = 8
+	_attack_target_marker.outline_size = 10
+
+	# 常にカメラの方向を向く
 	_attack_target_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+
+	# 他のオブジェクトに隠れない
 	_attack_target_marker.no_depth_test = true
 	_attack_target_marker.visible = false
-
 	get_tree().current_scene.add_child(_attack_target_marker)
 
 

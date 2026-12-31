@@ -136,7 +136,8 @@ func _make_player() -> void:
 	var collider := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 
-	capsule.radius = 0.45
+	# プレイヤーの当たり判定
+	capsule.radius = 0.5
 	capsule.height = 1.4
 
 	collider.shape = capsule

@@ -23,7 +23,7 @@ enum AttackState {
 @export var dash_distance := 3.0
 
 # 攻撃判定の設定
-@export var attack_hitbox_size := Vector3(1.0, 1.0, 1.0)
+@export var attack_hitbox_size := Vector3(1.5, 1.5, 1.5)
 @export var attack_hitbox_forward_offset := 0.8
 
 # 扇状判定の設定

@@ -6,6 +6,7 @@ signal died
 const DamageEffectScript = preload("res://scripts/damage_effect.gd")
 const DetectionConeScript = preload("res://scripts/detection_cone.gd")
 const DamageNumberScript = preload("res://scripts/damage_number.gd")
+const AttackAreaScript = preload("res://scripts/attack_area.gd")
 
 # 攻撃状態
 enum AttackState {
@@ -21,6 +22,10 @@ enum AttackState {
 @export var dash_speed := 12.0
 @export var dash_distance := 3.0
 
+# 攻撃判定の設定
+@export var attack_hitbox_size := Vector3(1.0, 1.0, 1.0)
+@export var attack_hitbox_forward_offset := 0.8
+
 # 扇状判定の設定
 @export var detection_horizontal_angle := 90.0
 @export var detection_vertical_angle := 60.0
@@ -34,6 +39,7 @@ var _base_scale := Vector3.ONE
 # 共通クラス
 var _damage_effect
 var _detection_area
+var _attack_area
 
 # ロックオン
 var lock_on_enabled := false
@@ -79,6 +85,20 @@ func _setup_components() -> void:
 		true
 	)
 
+	# 攻撃判定
+	_attack_area = AttackAreaScript.new()
+	add_child(_attack_area)
+
+	_attack_area.setup(
+		self,
+		attack_hitbox_size,
+		attack_hitbox_forward_offset,
+		1
+	)
+
+	# 攻撃判定は初期状態では無効
+	_attack_area.deactivate()
+
 	# ロックオンマーカー
 	_create_lock_on_marker()
 
@@ -102,7 +122,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# 攻撃中は専用処理を行う
+	# 攻撃準備中
 	if _attack_state == AttackState.AIMING:
 		_process_aiming()
 
@@ -110,14 +130,17 @@ func _physics_process(delta: float) -> void:
 			if Input.is_action_just_released("attack"):
 				_release_attack()
 
+	# 突進中
 	elif _attack_state == AttackState.DASHING:
 		_process_dashing(delta)
 		return
 
 	# 通常移動
 	var input_dir := Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+		Input.get_action_strength("move_right")
+		- Input.get_action_strength("move_left"),
+		Input.get_action_strength("move_back")
+		- Input.get_action_strength("move_forward")
 	).normalized()
 
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y)
@@ -188,7 +211,9 @@ func _find_nearest_detected_enemy() -> Node3D:
 		if not is_instance_valid(enemy):
 			continue
 
-		var distance: float = global_position.distance_to(enemy.global_position)
+		var distance: float = global_position.distance_to(
+			enemy.global_position
+		)
 
 		if distance < nearest_distance:
 			nearest_distance = distance
@@ -250,6 +275,12 @@ func _release_attack() -> void:
 	# 移動距離を初期化
 	_dash_travelled = 0.0
 
+	# 攻撃判定の対象を設定
+	_attack_area.set_target(_attack_target)
+
+	# 攻撃判定を有効化
+	_attack_area.activate()
+
 	# 攻撃状態を突進に変更
 	_attack_state = AttackState.DASHING
 
@@ -262,6 +293,11 @@ func _release_attack() -> void:
 
 # 突進中の処理
 func _process_dashing(delta: float) -> void:
+	# 対象が消滅していたら終了
+	if not is_instance_valid(_attack_target):
+		_cancel_attack()
+		return
+
 	# 水平方向の速度を設定
 	velocity.x = _dash_direction.x * dash_speed
 	velocity.z = _dash_direction.z * dash_speed
@@ -283,22 +319,6 @@ func _process_dashing(delta: float) -> void:
 
 	_dash_travelled += moved_distance
 
-	# 衝突判定
-	for i in range(get_slide_collision_count()):
-		var collision := get_slide_collision(i)
-		var collider := collision.get_collider()
-
-		if not is_instance_valid(collider):
-			continue
-
-		# 選択した敵に接触したか確認
-		if collider == _attack_target:
-			if collider.has_method("take_damage"):
-				collider.take_damage(1)
-
-			_cancel_attack()
-			return
-
 	# 一定距離まで進んだら終了
 	if _dash_travelled >= dash_distance:
 		_cancel_attack()
@@ -306,6 +326,10 @@ func _process_dashing(delta: float) -> void:
 
 # 攻撃をキャンセル・終了
 func _cancel_attack() -> void:
+	# 攻撃判定を無効化
+	if _attack_area != null:
+		_attack_area.deactivate()
+
 	_attack_state = AttackState.IDLE
 
 	_attack_target = null

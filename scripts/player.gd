@@ -57,6 +57,10 @@ var _attack_target: Node3D = null
 var _dash_direction := Vector3.ZERO
 var _dash_travelled := 0.0
 
+# 攻撃対象表示マーカー
+var _attack_target_marker: Label3D = null
+var _was_enemy_detected := false
+
 
 func _ready() -> void:
 	# プレイヤーグループを追加
@@ -104,6 +108,9 @@ func _setup_components() -> void:
 
 	# ロックオンマーカー
 	_create_lock_on_marker()
+	
+	# 攻撃可能マーカー
+	_create_attack_target_marker()
 
 
 func _input(event: InputEvent) -> void:
@@ -122,6 +129,8 @@ func _process(delta: float) -> void:
 
 	# マーカーの位置と表示を更新
 	_update_lock_on_marker()
+	
+	_update_attack_target_marker()
 
 
 func _physics_process(delta: float) -> void:
@@ -242,16 +251,24 @@ func _start_aiming() -> void:
 
 # 攻撃準備中の処理
 func _process_aiming() -> void:
-	# 対象が消滅していたらキャンセル
 	if not is_instance_valid(_attack_target):
+		_was_enemy_detected = false
 		_cancel_attack()
 		return
 
-	# 現在の検出範囲内の敵を取得
 	var detected_enemies: Array[Node3D] = get_detected_enemies()
+	var is_enemy_detected := detected_enemies.has(_attack_target)
 
-	# 選択した敵が範囲外に出たらキャンセル
-	if not detected_enemies.has(_attack_target):
+	# 検知状態が変化したときだけログを出力する
+	if is_enemy_detected != _was_enemy_detected:
+		if is_enemy_detected:
+			print("敵を検知中：", _attack_target.name)
+		else:
+			print("敵を検知できません")
+
+		_was_enemy_detected = is_enemy_detected
+
+	if not is_enemy_detected:
 		_cancel_attack()
 
 
@@ -342,6 +359,8 @@ func _cancel_attack() -> void:
 
 	velocity.x = 0.0
 	velocity.z = 0.0
+	
+	_was_enemy_detected = false
 
 
 # ロックオンマーカーを生成
@@ -488,3 +507,42 @@ func get_detected_enemies() -> Array[Node3D]:
 func _on_attack_hit() -> void:
 	if _attack_state == AttackState.DASHING:
 		_cancel_attack()
+
+
+# 攻撃対象表示マーカーを生成する
+func _create_attack_target_marker() -> void:
+	_attack_target_marker = Label3D.new()
+	_attack_target_marker.text = "▼"
+	_attack_target_marker.font_size = 48
+	_attack_target_marker.modulate = Color.YELLOW
+	_attack_target_marker.outline_size = 8
+	_attack_target_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_attack_target_marker.no_depth_test = true
+	_attack_target_marker.visible = false
+
+	get_tree().current_scene.add_child(_attack_target_marker)
+
+
+# 攻撃対象表示マーカーを更新する
+func _update_attack_target_marker() -> void:
+	if not is_instance_valid(_attack_target_marker):
+		return
+
+	if _attack_state != AttackState.AIMING:
+		_attack_target_marker.visible = false
+		return
+
+	if not is_instance_valid(_attack_target):
+		_attack_target_marker.visible = false
+		return
+
+	if not _was_enemy_detected:
+		_attack_target_marker.visible = false
+		return
+
+	_attack_target_marker.visible = true
+
+	# 敵の頭上に表示する
+	_attack_target_marker.global_position = (
+		_attack_target.global_position + Vector3(0.0, 1.5, 0.0)
+	)

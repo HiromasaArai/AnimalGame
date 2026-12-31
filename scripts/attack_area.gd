@@ -109,3 +109,12 @@ func _on_body_entered(body: Node3D) -> void:
 
 	# 攻撃命中を通知
 	attack_hit.emit()
+
+
+# 攻撃判定が有効な間、接触中の敵を確認
+func _physics_process(_delta: float) -> void:
+	if not _active:
+		return
+
+	for body in get_overlapping_bodies():
+		_on_body_entered(body)

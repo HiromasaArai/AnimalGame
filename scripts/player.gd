@@ -5,15 +5,21 @@ signal died
 
 const DamageEffectScript = preload("res://scripts/damage_effect.gd")
 const DetectionConeScript = preload("res://scripts/detection_cone.gd")
-const AttackComponentScript = preload("res://scripts/attack_component.gd")
 const DamageNumberScript = preload("res://scripts/damage_number.gd")
 
-# 移動速度 5.5
+# 攻撃状態
+enum AttackState {
+	IDLE,
+	AIMING,
+	DASHING
+}
+
+# 移動速度
 @export var move_speed := 5.5
 
-# 有効攻撃距離
-@export var attack_range := 2.0
-@export var attack_cooldown := 0.55
+# 攻撃速度と移動距離
+@export var dash_speed := 12.0
+@export var dash_distance := 3.0
 
 # 扇状判定の設定
 @export var detection_horizontal_angle := 90.0
@@ -23,13 +29,11 @@ const DamageNumberScript = preload("res://scripts/damage_number.gd")
 var health := 5
 var meat_energy := 0
 
-var _attack_timer := 0.0
 var _base_scale := Vector3.ONE
 
 # 共通クラス
 var _damage_effect
 var _detection_area
-var _attack_component
 
 # ロックオン
 var lock_on_enabled := false
@@ -39,19 +43,13 @@ var lock_on_target: Node3D = null
 var _lock_on_marker: Node3D
 var _lock_on_marker_height := 0.08
 
-# 攻撃モーション
-var _visual_pivot: Node3D
-var _visual_tween: Tween
+# 攻撃状態
+var _attack_state := AttackState.IDLE
+var _attack_target: Node3D = null
 
-var _base_visual_position := Vector3.ZERO
-var _base_visual_rotation := Vector3.ZERO
-
-var _attack_state := 0
-var _attack_state_timer := 0.0
-
-var _wind_up_duration := 0.3
-var _attack_duration := 0.15
-var _recovery_duration := 0.4
+# 突進方向と移動距離
+var _dash_direction := Vector3.ZERO
+var _dash_travelled := 0.0
 
 
 func _ready() -> void:
@@ -65,15 +63,6 @@ func _ready() -> void:
 
 
 func _setup_components() -> void:
-	# 見た目の動作用ノードを取得
-	_visual_pivot = get_node_or_null("VisualPivot") as Node3D
-
-	if _visual_pivot != null:
-		_base_visual_position = _visual_pivot.position
-		_base_visual_rotation = _visual_pivot.rotation
-	else:
-		push_warning("VisualPivot was not found: " + name)
-
 	# ダメージエフェクト
 	_damage_effect = DamageEffectScript.new()
 	_damage_effect.setup(self)
@@ -88,16 +77,6 @@ func _setup_components() -> void:
 		detection_vertical_angle,
 		detection_range,
 		true
-	)
-
-	# 攻撃判定
-	_attack_component = AttackComponentScript.new()
-	_attack_component.setup(
-		self,
-		&"creatures_enemy",
-		attack_range,
-		90.0,
-		5
 	)
 
 	# ロックオンマーカー
@@ -115,8 +94,6 @@ func _process(delta: float) -> void:
 	if _damage_effect != null:
 		_damage_effect.update(delta)
 
-	_update_attack_motion(delta)
-
 	# ロックオン対象の更新
 	_update_lock_on()
 
@@ -125,14 +102,25 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_attack_timer = maxf(0.0, _attack_timer - delta)
+	# 攻撃中は専用処理を行う
+	if _attack_state == AttackState.AIMING:
+		_process_aiming()
 
+		if _attack_state == AttackState.AIMING:
+			if Input.is_action_just_released("attack"):
+				_release_attack()
+
+	elif _attack_state == AttackState.DASHING:
+		_process_dashing(delta)
+		return
+
+	# 通常移動
 	var input_dir := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	).normalized()
 
-	var direction := Vector3(input_dir.x, 0, input_dir.y)
+	var direction := Vector3(input_dir.x, 0.0, input_dir.y)
 
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
@@ -147,11 +135,14 @@ func _physics_process(delta: float) -> void:
 	elif direction.length() > 0.1:
 		look_at(global_position + direction, Vector3.UP)
 
+	# 重力
 	velocity.y -= 22.0 * delta
+
 	move_and_slide()
 
+	# スペースキーを押したら攻撃準備
 	if Input.is_action_just_pressed("attack"):
-		attack()
+		_start_aiming()
 
 
 # ロックオンのON/OFF切り替え
@@ -204,6 +195,126 @@ func _find_nearest_detected_enemy() -> Node3D:
 			nearest = enemy
 
 	return nearest
+
+
+# 攻撃準備を開始
+func _start_aiming() -> void:
+	if _attack_state != AttackState.IDLE:
+		return
+
+	# 扇状判定内の敵を探す
+	_attack_target = _find_nearest_detected_enemy()
+
+	# 敵がいなければ終了
+	if _attack_target == null:
+		return
+
+	_attack_state = AttackState.AIMING
+
+
+# 攻撃準備中の処理
+func _process_aiming() -> void:
+	# 対象が消滅していたらキャンセル
+	if not is_instance_valid(_attack_target):
+		_cancel_attack()
+		return
+
+	# 現在の検出範囲内の敵を取得
+	var detected_enemies: Array[Node3D] = get_detected_enemies()
+
+	# 選択した敵が範囲外に出たらキャンセル
+	if not detected_enemies.has(_attack_target):
+		_cancel_attack()
+
+
+# 攻撃準備を終了して突進開始
+func _release_attack() -> void:
+	if _attack_state != AttackState.AIMING:
+		return
+
+	if not is_instance_valid(_attack_target):
+		_cancel_attack()
+		return
+
+	# 敵の方向を取得
+	var direction := _attack_target.global_position - global_position
+	direction.y = 0.0
+
+	if direction.length_squared() <= 0.0001:
+		_cancel_attack()
+		return
+
+	# 突進方向を固定
+	_dash_direction = direction.normalized()
+
+	# 移動距離を初期化
+	_dash_travelled = 0.0
+
+	# 攻撃状態を突進に変更
+	_attack_state = AttackState.DASHING
+
+	# 突進方向を向く
+	look_at(
+		global_position + _dash_direction,
+		Vector3.UP
+	)
+
+
+# 突進中の処理
+func _process_dashing(delta: float) -> void:
+	# 水平方向の速度を設定
+	velocity.x = _dash_direction.x * dash_speed
+	velocity.z = _dash_direction.z * dash_speed
+
+	# 重力
+	velocity.y -= 22.0 * delta
+
+	# 移動前の位置
+	var previous_position := global_position
+
+	# 移動
+	move_and_slide()
+
+	# 実際に移動した距離を計算
+	var moved_distance := Vector2(
+		global_position.x - previous_position.x,
+		global_position.z - previous_position.z
+	).length()
+
+	_dash_travelled += moved_distance
+
+	# 衝突判定
+	for i in range(get_slide_collision_count()):
+		var collision := get_slide_collision(i)
+		var collider := collision.get_collider()
+
+		if not is_instance_valid(collider):
+			continue
+
+		# 選択した敵に接触したか確認
+		if collider == _attack_target:
+			if collider.has_method("take_damage"):
+				collider.take_damage(1)
+
+			_cancel_attack()
+			return
+
+	# 一定距離まで進んだら終了
+	if _dash_travelled >= dash_distance:
+		_cancel_attack()
+
+
+# 攻撃をキャンセル・終了
+func _cancel_attack() -> void:
+	_attack_state = AttackState.IDLE
+
+	_attack_target = null
+
+	_dash_direction = Vector3.ZERO
+	_dash_travelled = 0.0
+
+	velocity.x = 0.0
+	velocity.z = 0.0
 
 
 # ロックオンマーカーを生成
@@ -312,121 +423,6 @@ func _update_lock_on_marker() -> void:
 		lock_on_target.global_position.y + _lock_on_marker_height,
 		lock_on_target.global_position.z
 	)
-
-
-# 通常攻撃
-func attack() -> void:
-	if _attack_timer > 0.0:
-		return
-
-	if _attack_state != 0:
-		return
-
-	_attack_timer = attack_cooldown
-
-	_start_attack_motion()
-
-
-# 攻撃モーション開始
-func _start_attack_motion() -> void:
-	_attack_state = 1
-	_attack_state_timer = _wind_up_duration
-
-	# 身体を後方に引いて沈み込む
-	_play_visual_motion(
-		Vector3(
-			_base_visual_position.x,
-			_base_visual_position.y - 0.12,
-			_base_visual_position.z + 0.15
-		),
-		_base_visual_rotation + Vector3(deg_to_rad(-8.0), 0.0, 0.0),
-		_wind_up_duration
-	)
-
-
-# 攻撃モーションの状態更新
-func _update_attack_motion(delta: float) -> void:
-	if _attack_state == 0:
-		return
-
-	_attack_state_timer -= delta
-
-	if _attack_state_timer > 0.0:
-		return
-
-	match _attack_state:
-		1:
-			_start_attack_phase()
-
-		2:
-			_start_recovery_phase()
-
-		3:
-			_attack_state = 0
-
-
-# 攻撃動作開始
-func _start_attack_phase() -> void:
-	_attack_state = 2
-	_attack_state_timer = _attack_duration
-
-	# 攻撃判定を発生
-	if _attack_component != null:
-		_attack_component.attack()
-
-	# 身体を前方に突き出す
-	_play_visual_motion(
-		Vector3(
-			_base_visual_position.x,
-			_base_visual_position.y,
-			_base_visual_position.z - 0.35
-		),
-		_base_visual_rotation + Vector3(deg_to_rad(8.0), 0.0, 0.0),
-		_attack_duration
-	)
-
-
-# 攻撃後の復帰開始
-func _start_recovery_phase() -> void:
-	_attack_state = 3
-	_attack_state_timer = _recovery_duration
-
-	# 通常姿勢に戻す
-	_play_visual_motion(
-		_base_visual_position,
-		_base_visual_rotation,
-		_recovery_duration
-	)
-
-
-# 見た目のモーション
-func _play_visual_motion(
-	target_position: Vector3,
-	target_rotation: Vector3,
-	duration: float
-) -> void:
-	if _visual_pivot == null:
-		return
-
-	if _visual_tween != null and _visual_tween.is_running():
-		_visual_tween.kill()
-
-	_visual_tween = create_tween()
-	_visual_tween.set_parallel(true)
-
-	_visual_tween.tween_property(
-		_visual_pivot,
-		"position",
-		target_position,
-		duration
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-
-	_visual_tween.tween_property(
-		_visual_pivot,
-		"rotation",
-		target_rotation,
-		duration
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 # 肉を食べたときの成長

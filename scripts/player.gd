@@ -95,6 +95,9 @@ func _setup_components() -> void:
 		attack_hitbox_forward_offset,
 		1
 	)
+	
+	# 命中シグナルを接続
+	_attack_area.attack_hit.connect(_on_attack_hit)
 
 	# 攻撃判定は初期状態では無効
 	_attack_area.deactivate()
@@ -479,3 +482,9 @@ func get_detected_enemies() -> Array[Node3D]:
 		return []
 
 	return _detection_area.get_detected_targets()
+
+
+# 攻撃命中時
+func _on_attack_hit() -> void:
+	if _attack_state == AttackState.DASHING:
+		_cancel_attack()

@@ -106,3 +106,6 @@ func _on_body_entered(body: Node3D) -> void:
 	# ダメージ処理
 	if target.has_method("take_damage"):
 		target.take_damage(damage)
+
+	# 攻撃命中を通知
+	attack_hit.emit()

@@ -7,7 +7,6 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 
 ## エリア1の床配置を登録する。
 func _create_floor() -> void:
-
 	_floor_regions.clear()
 
 	# 広場A（左側）
@@ -40,7 +39,6 @@ func _create_floor() -> void:
 
 
 func _ready() -> void:
-
 	# ステージ構造を生成
 	create_stage()
 
@@ -53,6 +51,7 @@ func _ready() -> void:
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.NATIVE,
 		Vector3(-15, 1, 0),
+		90.0,
 		"E001"
 	)
 
@@ -62,7 +61,8 @@ func _ready() -> void:
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.FOREIGN,
 		Vector3(15, 0.7, -4),
-		""
+		180,
+		"E002"
 	)
 
 	# 青・淡・在来種
@@ -70,6 +70,11 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(8, 0.7, -4),
-		""
+		Vector3(20, 5, 10),
+		0,
+		"E003"
 	)
+
+# ゲートの配置位置
+func _get_gate_position() -> Vector3:
+	return Vector3(40, 1.5, 0)

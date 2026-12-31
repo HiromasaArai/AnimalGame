@@ -63,6 +63,7 @@ func _ready() -> void:
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.NATIVE,
 		Vector3(-30, 0.7, 0),
+		0,
 		""
 	)
 
@@ -72,6 +73,7 @@ func _ready() -> void:
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.NATIVE,
 		Vector3(10, 0.7, 0),
+		0,
 		""
 	)
 
@@ -80,6 +82,12 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.GRAY,
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.FOREIGN,
+		0,
 		Vector3(50, 0.7, 0),
 		""
 	)
+
+
+# ゲートの配置位置
+func _get_gate_position() -> Vector3:
+	return Vector3(50, 1.5, 0)

@@ -2,18 +2,27 @@
 extends Node3D
 class_name Stage
 
+# ゲートのスクリプトを読み込みます
+const GateScript = preload("res://scripts/gate.gd")
+
+
+# ステージからゲートに入ったことを通知するシグナルを追加します
+signal gate_body_entered(body: Node3D)
+
 ## 敵の配置を要求するシグナル。
 ##
 ## [param color] 敵の基本色[br]
 ## [param density] 敵の濃淡[br]
 ## [param origin] 在来種・外来種の区分[br]
 ## [param spawn_position] 敵の配置位置[br]
+## [param spawn_rotation_y] 敵の向いている方向[br]
 ## [param debug_id] デバッグ用識別番号。空文字の場合は表示しない。[br]
 signal enemy_spawn_requested(
 	color: int,
 	density: int,
 	origin: int,
 	spawn_position: Vector3,
+	spawn_rotation_y: float,
 	debug_id: String
 )
 
@@ -41,6 +50,7 @@ func _ready() -> void:
 func create_stage() -> void:
 	_create_floor()
 	_create_walls()
+	_create_gate()
 
 
 ## 床を生成する。
@@ -303,3 +313,22 @@ func _create_wall(
 	wall.add_child(collision)
 
 	add_child(wall)
+
+
+## ゲートの配置位置を取得
+func _get_gate_position() -> Vector3:
+	return Vector3.ZERO
+
+
+## ゲートを生成
+func _create_gate() -> void:
+	var gate := GateScript.new()
+	gate.name = "AreaGate"
+	gate.position = _get_gate_position()
+	gate.body_entered.connect(_on_gate_body_entered)
+	add_child(gate)
+
+
+## ゲートに物体が入ったとき
+func _on_gate_body_entered(body: Node3D) -> void:
+	gate_body_entered.emit(body)

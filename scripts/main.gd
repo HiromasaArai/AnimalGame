@@ -173,10 +173,10 @@ func _load_area(area_id: int) -> void:
 	# 敵配置の通知を受け取る
 	stage.enemy_spawn_requested.connect(_on_enemy_spawn_requested)
 
-	area_container.add_child(stage)
+	# ゲート進入の通知を受け取る
+	stage.gate_body_entered.connect(_on_gate_body_entered)
 
-	# ゲートを生成
-	_create_gate()
+	area_container.add_child(stage)
 
 	# プレイヤーの開始位置
 	if area_id == 1:
@@ -193,12 +193,14 @@ func _load_area(area_id: int) -> void:
 ## [param density] 敵の濃淡
 ## [param origin] 在来種・外来種
 ## [param spawn_position] 敵の配置位置
+## [param spawn_rotation_y] 敵の向いている方向
 ## [param debug_id] デバッグ用識別番号
 func _on_enemy_spawn_requested(
 	color: int,
 	density: int,
 	origin: int,
 	spawn_position: Vector3,
+	spawn_rotation_y: float,
 	debug_id: String
 ) -> void:
 
@@ -207,83 +209,9 @@ func _on_enemy_spawn_requested(
 		density,
 		origin,
 		spawn_position,
+		spawn_rotation_y,
 		debug_id
 	)
-
-
-## エリア移動用のゲートを生成する。
-func _create_gate() -> void:
-
-	var gate := Area3D.new()
-	gate.name = "AreaGate"
-	gate.position = GATE_POSITION
-	area_container.add_child(gate)
-
-	# ゲートの検知範囲
-	var collision := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-
-	box_shape.size = Vector3(3, 3, 3)
-
-	collision.shape = box_shape
-	gate.add_child(collision)
-
-	# ゲートの見た目
-	var frame_material := StandardMaterial3D.new()
-	frame_material.albedo_color = Color(0.15, 0.65, 0.95)
-	frame_material.emission_enabled = true
-	frame_material.emission = Color(0.1, 0.4, 1.0)
-	frame_material.emission_energy_multiplier = 2.0
-
-	# 左側の柱
-	_add_gate_frame_piece(
-		gate,
-		Vector3(-1.2, 0, 0),
-		Vector3(0.3, 3, 0.3),
-		frame_material
-	)
-
-	# 右側の柱
-	_add_gate_frame_piece(
-		gate,
-		Vector3(1.2, 0, 0),
-		Vector3(0.3, 3, 0.3),
-		frame_material
-	)
-
-	# 上側の梁
-	_add_gate_frame_piece(
-		gate,
-		Vector3(0, 1.35, 0),
-		Vector3(2.7, 0.3, 0.3),
-		frame_material
-	)
-
-	# プレイヤーが入ったときの処理
-	gate.body_entered.connect(_on_gate_body_entered)
-
-
-## ゲートの部品を追加する。
-## [param gate] ゲートの親ノード
-## [param piece_position] 部品の位置
-## [param piece_size] 部品の大きさ
-## [param material] 部品のマテリアル
-func _add_gate_frame_piece(
-	gate: Area3D,
-	piece_position: Vector3,
-	piece_size: Vector3,
-	material: StandardMaterial3D
-) -> void:
-
-	var mesh_instance := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-
-	box_mesh.size = piece_size
-	mesh_instance.mesh = box_mesh
-	mesh_instance.material_override = material
-	mesh_instance.position = piece_position
-
-	gate.add_child(mesh_instance)
 
 
 ## ゲートに入ったときの処理。
@@ -314,12 +242,14 @@ func _on_gate_body_entered(body: Node3D) -> void:
 ## [param density] 濃淡
 ## [param origin] 在来種/外来種（白）
 ## [param spawn_position] 生成する敵のポジション
+## [param spawn_rotation_y] 敵の向いている方向
 ## [param debug_id] デバッグ用識別番号
 func create_enemy(
 	color: int,
 	density: int,
 	origin: int,
 	spawn_position: Vector3,
+	spawn_rotation_y: float,
 	debug_id: String = ""
 ) -> CharacterBody3D:
 
@@ -340,6 +270,9 @@ func create_enemy(
 
 	# 配置位置
 	enemy.position = spawn_position
+	
+	# 向き
+	enemy.rotation_degrees.y = spawn_rotation_y
 
 	area_container.add_child(enemy)
 

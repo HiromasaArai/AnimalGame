@@ -30,7 +30,7 @@ var pause_menu: CanvasLayer
 # Vector3(0, 100, 9)
 # Vector3(0, 10, 9)
 # カメラの追従位置
-var camera_offset := Vector3(0, 100, 3)
+var camera_offset := Vector3(0, 3, 3)
 
 # カメラ視点の段階（0～2）
 var camera_view_level := 0
@@ -179,7 +179,7 @@ func _load_area(area_id: int) -> void:
 
 	# プレイヤーの開始位置
 	if area_id == 1:
-		player.position = Vector3(0, 0.9, 0)
+		player.position = Vector3(-35, 0.9, 0)
 	else:
 		player.position = AREA_SPAWN_POSITION
 

@@ -8,7 +8,10 @@ const DetectionConeScript = preload("res://scripts/detection_cone.gd")
 const AttackComponentScript = preload("res://scripts/attack_component.gd")
 const DamageNumberScript = preload("res://scripts/damage_number.gd")
 
+# 移動速度 5.5
 @export var move_speed := 5.5
+
+# 有効攻撃距離
 @export var attack_range := 2.0
 @export var attack_cooldown := 0.55
 

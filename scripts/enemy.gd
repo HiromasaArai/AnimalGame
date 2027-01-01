@@ -74,11 +74,11 @@ var detection_range := 8.0
 
 # 攻撃モーションの時間
 # 攻撃前の予備動作時間
-var wind_up_duration := 3
+var wind_up_duration := 1
 # 攻撃動作の時間
-var attack_duration := 0.15
+var attack_duration := 1
 # 攻撃後の硬直時間
-var recovery_duration := 1.0
+var recovery_duration := 3
 
 var _damage_effect
 var _attack_area

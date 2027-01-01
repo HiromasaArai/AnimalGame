@@ -96,6 +96,9 @@ var _current_state := EnemyState.IDLE
 var _state_timer := 0.0
 var _attack_timer := 0.0
 
+# 攻撃予告マーカー
+var _attack_warning_marker: Label3D = null
+
 # 突進方向と移動距離
 var _dash_direction := Vector3.ZERO
 var _dash_travelled := 0.0
@@ -146,8 +149,8 @@ var underground_shadow_height := 0.03
 
 func _ready() -> void:
 	add_to_group("creatures_enemy")
-
 	call_deferred("_setup_components")
+	call_deferred("_create_attack_warning_marker")
 
 
 ## デバッグ用識別番号を設定する。
@@ -241,6 +244,9 @@ func _process(delta: float) -> void:
 	# 星エフェクトを回転
 	if _star_effect != null:
 		_star_effect.rotate_y(star_rotation_speed * delta)
+	
+	# 攻撃予告マーカーの更新
+	_update_attack_warning_marker()
 
 
 func _physics_process(delta: float) -> void:
@@ -955,3 +961,54 @@ func _create_underground_shadow() -> void:
 	_underground_shadow.visible = false
 
 	add_child(_underground_shadow)
+
+
+# 攻撃予告マーカーを生成
+func _create_attack_warning_marker() -> void:
+	_attack_warning_marker = Label3D.new()
+	_attack_warning_marker.name = "AttackWarningMarker"
+
+	# 表示文字
+	_attack_warning_marker.text = "▼"
+
+	# 文字の大きさ
+	_attack_warning_marker.font_size = 64
+	_attack_warning_marker.pixel_size = 0.015
+
+	# 色と縁取り
+	_attack_warning_marker.modulate = Color.YELLOW
+	_attack_warning_marker.outline_size = 10
+
+	# カメラの方向を向く
+	_attack_warning_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+
+	# 他のオブジェクトに隠れない
+	_attack_warning_marker.no_depth_test = true
+
+	# 初期状態では非表示
+	_attack_warning_marker.visible = false
+
+	get_tree().current_scene.add_child(_attack_warning_marker)
+
+
+# 攻撃予告マーカーを更新
+func _update_attack_warning_marker() -> void:
+	if not is_instance_valid(_attack_warning_marker):
+		return
+
+	# 突進準備中以外は非表示
+	if _current_state != EnemyState.WIND_UP:
+		_attack_warning_marker.visible = false
+		return
+
+	# プレイヤーが存在しない場合は非表示
+	if not is_instance_valid(player):
+		_attack_warning_marker.visible = false
+		return
+
+	_attack_warning_marker.visible = true
+
+	# プレイヤーの頭上に表示
+	_attack_warning_marker.global_position = (
+		player.global_position + Vector3(0.0, 1.5, 0.0)
+	)

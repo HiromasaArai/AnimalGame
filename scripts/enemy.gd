@@ -99,6 +99,9 @@ var _attack_timer := 0.0
 # 攻撃予告マーカー
 var _attack_warning_marker: Label3D = null
 
+# 攻撃目標地点
+var _attack_target_position := Vector3.ZERO
+
 # 突進方向と移動距離
 var _dash_direction := Vector3.ZERO
 var _dash_travelled := 0.0
@@ -563,6 +566,9 @@ func _start_wind_up() -> void:
 	_current_state = EnemyState.WIND_UP
 	_state_timer = wind_up_duration
 
+	# 構え開始時のプレイヤー位置を保存
+	_attack_target_position = player.global_position
+
 	# 次の攻撃までの時間を設定
 	_attack_timer = attack_cooldown
 
@@ -596,8 +602,8 @@ func _start_attack() -> void:
 		_start_recovery()
 		return
 
-	# プレイヤーの方向を取得
-	var direction := player.global_position - global_position
+	# 保存した攻撃目標地点への方向を取得
+	var direction := _attack_target_position - global_position
 	direction.y = 0.0
 
 	if direction.length_squared() <= 0.0001:

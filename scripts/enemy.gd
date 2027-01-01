@@ -72,6 +72,9 @@ var detection_horizontal_angle := 90.0
 var detection_vertical_angle := 60.0
 var detection_range := 8.0
 
+# 回転速度（度/秒）
+@export var rotation_speed := 90.0
+
 # 攻撃モーションの時間
 # 攻撃前の予備動作時間
 var wind_up_duration := 1
@@ -293,7 +296,7 @@ func _physics_process(delta: float) -> void:
 		or _current_state == EnemyState.BURROW
 		or _current_state == EnemyState.UNDERGROUND_CHASE
 	):
-		_face_player()
+		_face_player(delta)
 
 	# 状態に応じた行動
 	match _current_state:
@@ -424,15 +427,22 @@ func _check_player_detection() -> void:
 
 
 # プレイヤーの方向を向く
-func _face_player() -> void:
+func _face_player(delta: float) -> void:
 	var direction := player.global_position - global_position
 	direction.y = 0.0
 
-	if direction.length_squared() > 0.0001:
-		look_at(
-			global_position + direction,
-			Vector3.UP
-		)
+	if direction.length_squared() <= 0.0001:
+		return
+
+	# プレイヤーの方向に向く目標角度
+	var target_rotation_y := atan2(-direction.x, -direction.z)
+
+	# 回転速度を制限して旋回
+	rotation.y = rotate_toward(
+		rotation.y,
+		target_rotation_y,
+		deg_to_rad(rotation_speed) * delta
+	)
 
 
 # 追跡状態

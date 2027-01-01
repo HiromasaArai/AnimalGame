@@ -320,13 +320,25 @@ func _get_gate_position() -> Vector3:
 	return Vector3.ZERO
 
 
+## ゲートの回転角度を取得
+func _get_gate_rotation_y() -> float:
+	return 0.0
+
+
 ## ゲートを生成
 func _create_gate() -> void:
 	var gate := GateScript.new()
 	gate.name = "AreaGate"
+
+	# 配置位置
 	gate.position = _get_gate_position()
+
+	# 向き
+	gate.rotation_degrees.y = _get_gate_rotation_y()
+
 	gate.body_entered.connect(_on_gate_body_entered)
 	add_child(gate)
+
 
 
 ## ゲートに物体が入ったとき

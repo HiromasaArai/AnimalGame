@@ -91,3 +91,8 @@ func _ready() -> void:
 # ゲートの配置位置
 func _get_gate_position() -> Vector3:
 	return Vector3(50, 1.5, 0)
+
+
+# ゲートの向き
+func _get_gate_rotation_y() -> float:
+	return 90.0

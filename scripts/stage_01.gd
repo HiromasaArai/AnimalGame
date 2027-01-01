@@ -75,6 +75,12 @@ func _ready() -> void:
 		"E003"
 	)
 
+
 # ゲートの配置位置
 func _get_gate_position() -> Vector3:
-	return Vector3(40, 1.5, 0)
+	return Vector3(38, 1.5, 0)
+
+
+# ゲートの向き
+func _get_gate_rotation_y() -> float:
+	return 90

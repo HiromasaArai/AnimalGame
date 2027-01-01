@@ -4,9 +4,9 @@ extends CharacterBody3D
 signal defeated(enemy: Node3D)
 
 const DamageEffectScript = preload("res://scripts/damage_effect.gd")
-const AttackComponentScript = preload("res://scripts/attack_component.gd")
 const DetectionConeScript = preload("res://scripts/detection_cone.gd")
 const DamageNumberScript = preload("res://scripts/damage_number.gd")
+const AttackAreaScript = preload("res://scripts/attack_area.gd")
 
 # 敵の行動状態
 enum EnemyState {
@@ -59,6 +59,14 @@ var move_speed := 2.0
 var attack_range := 1.35
 var attack_cooldown := 1.4
 
+# 突進攻撃の設定
+var dash_speed := 12.0
+var dash_distance := 3.0
+
+# 攻撃判定の設定
+var attack_hitbox_size := Vector3(1.5, 1.5, 1.5)
+var attack_hitbox_forward_offset := 0.8
+
 # 視覚設定
 var detection_horizontal_angle := 90.0
 var detection_vertical_angle := 60.0
@@ -73,7 +81,7 @@ var attack_duration := 0.15
 var recovery_duration := 1.0
 
 var _damage_effect
-var _attack_component
+var _attack_area
 var _detection_cone
 
 # モーション関連
@@ -87,6 +95,10 @@ var _base_visual_rotation := Vector3.ZERO
 var _current_state := EnemyState.IDLE
 var _state_timer := 0.0
 var _attack_timer := 0.0
+
+# 突進方向と移動距離
+var _dash_direction := Vector3.ZERO
+var _dash_travelled := 0.0
 
 # 失神設定
 var unconscious_duration := 5.0
@@ -193,14 +205,21 @@ func _setup_components() -> void:
 	_damage_effect.setup(self)
 
 	# 攻撃判定
-	_attack_component = AttackComponentScript.new()
-	_attack_component.setup(
+	_attack_area = AttackAreaScript.new()
+	add_child(_attack_area)
+
+	_attack_area.setup(
 		self,
-		&"creatures_player",
-		attack_range,
-		90.0,
+		attack_hitbox_size,
+		attack_hitbox_forward_offset,
 		1
 	)
+
+	# 攻撃命中シグナルを接続
+	_attack_area.attack_hit.connect(_on_attack_hit)
+
+	# 初期状態では無効
+	_attack_area.deactivate()
 
 	# 視覚判定
 	_detection_cone = DetectionConeScript.new()
@@ -566,12 +585,39 @@ func _process_wind_up(delta: float) -> void:
 
 # 攻撃動作開始
 func _start_attack() -> void:
-	_current_state = EnemyState.ATTACK
-	_state_timer = attack_duration
+	# プレイヤーが消滅していたら中止
+	if not is_instance_valid(player):
+		_start_recovery()
+		return
 
-	# 攻撃判定を発生
-	if _attack_component != null:
-		_attack_component.attack()
+	# プレイヤーの方向を取得
+	var direction := player.global_position - global_position
+	direction.y = 0.0
+
+	if direction.length_squared() <= 0.0001:
+		_start_recovery()
+		return
+
+	# 突進方向を固定
+	_dash_direction = direction.normalized()
+
+	# 移動距離を初期化
+	_dash_travelled = 0.0
+
+	# 攻撃対象を設定
+	_attack_area.set_target(player)
+
+	# 攻撃判定を有効化
+	_attack_area.activate()
+
+	# 攻撃状態に変更
+	_current_state = EnemyState.ATTACK
+
+	# 突進方向を向く
+	look_at(
+		global_position + _dash_direction,
+		Vector3.UP
+	)
 
 	# 身体を前方に突き出す
 	_play_visual_motion(
@@ -585,19 +631,47 @@ func _start_attack() -> void:
 	)
 
 
-# 攻撃動作
+# 突進攻撃
 func _process_attack(delta: float) -> void:
-	velocity.x = 0.0
-	velocity.z = 0.0
+	# 水平方向の速度を設定
+	velocity.x = _dash_direction.x * dash_speed
+	velocity.z = _dash_direction.z * dash_speed
 
-	_state_timer -= delta
+	# 移動前の位置
+	var previous_position := global_position
 
-	if _state_timer <= 0.0:
+	# 移動
+	move_and_slide()
+
+	# 実際の移動距離を計算
+	var moved_distance := Vector2(
+		global_position.x - previous_position.x,
+		global_position.z - previous_position.z
+	).length()
+
+	_dash_travelled += moved_distance
+
+	# 一定距離まで進んだら終了
+	if _dash_travelled >= dash_distance:
+		_start_recovery()
+
+
+# 攻撃命中時
+func _on_attack_hit() -> void:
+	if _current_state == EnemyState.ATTACK:
 		_start_recovery()
 
 
 # 攻撃後の硬直開始
 func _start_recovery() -> void:
+	# 攻撃判定を無効化
+	if _attack_area != null:
+		_attack_area.deactivate()
+
+	# 突進情報を初期化
+	_dash_direction = Vector3.ZERO
+	_dash_travelled = 0.0
+
 	_current_state = EnemyState.RECOVERY
 	_state_timer = recovery_duration
 

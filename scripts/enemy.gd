@@ -56,7 +56,7 @@ var player: Node3D
 var health := 2
 var move_speed := 2.0
 
-var attack_range := 1.35
+var attack_range := 8
 var attack_cooldown := 1.4
 
 # 突進攻撃の設定
@@ -74,7 +74,7 @@ var detection_range := 8.0
 
 # 攻撃モーションの時間
 # 攻撃前の予備動作時間
-var wind_up_duration := 0.3
+var wind_up_duration := 3
 # 攻撃動作の時間
 var attack_duration := 0.15
 # 攻撃後の硬直時間

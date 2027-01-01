@@ -109,6 +109,23 @@ var star_orbit_radius := 0.4
 # プレイヤー発見状態
 var _player_detected := false
 
+# 索敵動作の設定
+## [param search_turn_angle] 左右に向く角度
+@export var search_turn_angle := 45.0
+
+## [param search_rotation_speed] 回転速度（度/秒）
+@export var search_rotation_speed := 120.0
+
+## [param search_wait_duration] 各方向で停止する時間
+@export var search_wait_duration := 0.6
+
+# 索敵動作の管理
+var _search_base_rotation_y := 0.0
+var _search_target_rotation_y := 0.0
+var _search_phase := 0
+var _search_hold_timer := 0.0
+var _search_is_rotating := false
+
 # 地中の位置表示
 var _underground_shadow: MeshInstance3D
 var underground_shadow_radius := 0.6
@@ -159,6 +176,9 @@ func set_debug_id(value: String) -> void:
 
 
 func _setup_components() -> void:
+	# 索敵の基準方向を記録
+	_search_base_rotation_y = rotation.y
+
 	# 見た目の動作用ノードを取得
 	_visual_pivot = get_node_or_null("VisualPivot") as Node3D
 
@@ -230,10 +250,9 @@ func _physics_process(delta: float) -> void:
 	if not _player_detected:
 		_check_player_detection()
 
-	# 未発見なら待機
+	# 未発見なら索敵
 	if not _player_detected:
-		velocity.x = 0.0
-		velocity.z = 0.0
+		_process_searching(delta)
 
 		velocity.y -= 22.0 * delta
 		move_and_slide()
@@ -277,6 +296,86 @@ func _physics_process(delta: float) -> void:
 	# 重力
 	velocity.y -= 22.0 * delta
 	move_and_slide()
+
+
+# 索敵動作
+func _process_searching(delta: float) -> void:
+
+	# 水平方向の移動を停止
+	velocity.x = 0.0
+	velocity.z = 0.0
+
+	# 回転中
+	if _search_is_rotating:
+
+		var rotation_speed := deg_to_rad(search_rotation_speed)
+
+		rotation.y = rotate_toward(
+			rotation.y,
+			_search_target_rotation_y,
+			rotation_speed * delta
+		)
+
+		# 目標角度に到達したか確認
+		if absf(
+			angle_difference(
+				rotation.y,
+				_search_target_rotation_y
+			)
+		) < 0.01:
+
+			rotation.y = _search_target_rotation_y
+			_search_is_rotating = false
+
+			# 180度回転が終了した場合
+			if _search_phase == 4:
+				_search_base_rotation_y = rotation.y
+				_search_phase = 0
+
+			else:
+				_search_phase += 1
+
+			_search_hold_timer = search_wait_duration
+
+		return
+
+	# 停止時間をカウント
+	if _search_hold_timer > 0.0:
+		_search_hold_timer -= delta
+		return
+
+	# 次の目標角度を決定
+	match _search_phase:
+
+		# 左45度
+		0:
+			_search_target_rotation_y = (
+				_search_base_rotation_y
+				- deg_to_rad(search_turn_angle)
+			)
+
+		# 正面
+		1:
+			_search_target_rotation_y = _search_base_rotation_y
+
+		# 右45度
+		2:
+			_search_target_rotation_y = (
+				_search_base_rotation_y
+				+ deg_to_rad(search_turn_angle)
+			)
+
+		# 正面
+		3:
+			_search_target_rotation_y = _search_base_rotation_y
+
+		# 180度回転
+		4:
+			_search_target_rotation_y = (
+				_search_base_rotation_y + PI
+			)
+
+	_search_is_rotating = true
 
 
 # プレイヤーの発見判定

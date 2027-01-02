@@ -40,6 +40,9 @@ signal enemy_spawn_requested(
 # Rect2のXをワールドX、YをワールドZとして使用する。
 var _floor_regions: Array[Rect2] = []
 
+# ゲートのインスタンス
+var _gate: Gate
+
 
 ## ステージを生成する。
 func _ready() -> void:
@@ -327,20 +330,26 @@ func _get_gate_rotation_y() -> float:
 
 ## ゲートを生成
 func _create_gate() -> void:
-	var gate := GateScript.new()
-	gate.name = "AreaGate"
+	_gate = GateScript.new()
+	_gate.name = "AreaGate"
 
 	# 配置位置
-	gate.position = _get_gate_position()
+	_gate.position = _get_gate_position()
 
 	# 向き
-	gate.rotation_degrees.y = _get_gate_rotation_y()
+	_gate.rotation_degrees.y = _get_gate_rotation_y()
 
-	gate.body_entered.connect(_on_gate_body_entered)
-	add_child(gate)
-
+	_gate.body_entered.connect(_on_gate_body_entered)
+	add_child(_gate)
 
 
 ## ゲートに物体が入ったとき
 func _on_gate_body_entered(body: Node3D) -> void:
 	gate_body_entered.emit(body)
+
+
+## ゲートの活性状態を設定する。
+## [param value] true：活性、false：不活性
+func set_gate_active(value: bool) -> void:
+	if is_instance_valid(_gate):
+		_gate.set_active(value)

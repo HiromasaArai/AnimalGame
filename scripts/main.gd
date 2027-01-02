@@ -37,6 +37,7 @@ var camera_view_level := 0
 
 # エリア管理
 var area_container: Node3D
+var current_stage: Stage
 var current_area_id := 1
 
 var is_transitioning := false
@@ -167,16 +168,16 @@ func _load_area(area_id: int) -> void:
 		stage_script = Stage02Script
 
 	# ステージを生成
-	var stage = stage_script.new()
-	stage.name = "Stage"
+	current_stage = stage_script.new()
+	current_stage.name = "Stage"
 
 	# 敵配置の通知を受け取る
-	stage.enemy_spawn_requested.connect(_on_enemy_spawn_requested)
+	current_stage.enemy_spawn_requested.connect(_on_enemy_spawn_requested)
 
 	# ゲート進入の通知を受け取る
-	stage.gate_body_entered.connect(_on_gate_body_entered)
+	current_stage.gate_body_entered.connect(_on_gate_body_entered)
 
-	area_container.add_child(stage)
+	area_container.add_child(current_stage)
 
 	# プレイヤーの開始位置
 	if area_id == 1:

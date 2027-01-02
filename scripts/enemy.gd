@@ -561,7 +561,7 @@ func _process_underground_chase(delta: float) -> void:
 	var offset := player.global_position - global_position
 	offset.y = 0.0
 
-	if offset.length() <= attack_range:
+	if offset.length() <= attack_range / 2:
 		velocity.x = 0.0
 		velocity.z = 0.0
 

@@ -50,7 +50,7 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.RED,
 		EnemyScript.EnemyDensity.DARK,
 		EnemyScript.EnemyOrigin.NATIVE,
-		Vector3(-15, 1, 0),
+		Vector3(15, 1, 0),
 		90.0,
 		"E001"
 	)
@@ -60,7 +60,7 @@ func _ready() -> void:
 		EnemyScript.EnemyColor.BLUE,
 		EnemyScript.EnemyDensity.LIGHT,
 		EnemyScript.EnemyOrigin.FOREIGN,
-		Vector3(15, 0.7, -4),
+		Vector3(-15, 0.7, -4),
 		180,
 		"E002"
 	)

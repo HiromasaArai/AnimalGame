@@ -349,7 +349,6 @@ func _physics_process(delta: float) -> void:
 
 # 索敵動作
 func _process_searching(delta: float) -> void:
-
 	# 水平方向の移動を停止
 	velocity.x = 0.0
 	velocity.z = 0.0
@@ -585,6 +584,9 @@ func _process_underground_chase(delta: float) -> void:
 
 # 飛び出し攻撃開始
 func _start_emerge_attack() -> void:
+	# 攻撃目標地点を保存
+	_attack_target_position = player.global_position
+
 	# 地上の高さに戻す
 	global_position.y = _burrow_original_y
 	_current_state = EnemyState.EMERGE_ATTACK

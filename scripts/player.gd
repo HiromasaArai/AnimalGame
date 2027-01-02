@@ -31,7 +31,10 @@ enum AttackState {
 @export var detection_vertical_angle := 60.0
 @export var detection_range := 5.0
 
-var health := 5
+# 体力
+const MAX_HEALTH := 5
+var health := MAX_HEALTH
+
 var meat_energy := 0
 
 var _base_scale := Vector3.ONE

@@ -18,6 +18,8 @@ const CAMERA_VIEW_MAX_LEVEL := 2
 var player: CharacterBody3D
 var camera: Camera3D
 var status_label: Label
+var health_label: Label
+var health_bar: ProgressBar
 var enemies: Array[Node3D] = []
 var meat_count := 0
 var restart_button: Button
@@ -398,14 +400,54 @@ func _make_ui() -> void:
 	add_child(layer)
 
 	status_label = Label.new()
-	status_label.position = Vector2(20, 18)
+	status_label.position = Vector2(20, 75)
 	status_label.add_theme_font_size_override("font_size", 20)
 	status_label.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(status_label)
 
+	# 体力数値
+	health_label = Label.new()
+	health_label.position = Vector2(20, 18)
+	health_label.text = "HP 5 / 5"
+	health_label.add_theme_font_size_override("font_size", 18)
+	health_label.add_theme_color_override("font_color", Color.WHITE)
+	layer.add_child(health_label)
+
+	# 体力ゲージ
+	health_bar = ProgressBar.new()
+	health_bar.position = Vector2(20, 45)
+	health_bar.size = Vector2(220, 16)
+
+	health_bar.min_value = 0
+	health_bar.max_value = player.MAX_HEALTH
+	health_bar.value = player.health
+	health_bar.show_percentage = false
+
+	# ゲージの背景色
+	var bar_background := StyleBoxFlat.new()
+	bar_background.bg_color = Color(0.12, 0.12, 0.12)
+	bar_background.set_corner_radius_all(2)
+
+	# ゲージの色
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color(0.1, 0.65, 0.2)
+	bar_fill.set_corner_radius_all(2)
+
+	health_bar.add_theme_stylebox_override(
+		"background",
+		bar_background
+	)
+
+	health_bar.add_theme_stylebox_override(
+		"fill",
+		bar_fill
+	)
+
+	layer.add_child(health_bar)
+
 	var help := Label.new()
 	help.text = "WASD: 移動   SPACE: 攻撃・捕食   ESC: ポーズ"
-	help.position = Vector2(20, 52)
+	help.position = Vector2(20, 105)
 	help.add_theme_color_override(
 		"font_color",
 		Color(0.9, 0.9, 0.9)
@@ -436,9 +478,24 @@ func _restart_game() -> void:
 
 
 func _update_ui() -> void:
-	if is_instance_valid(status_label) and is_instance_valid(player):
-		status_label.text = "体力: %d   捕食数: %d   肉エネルギー: %d" % [
+	if not is_instance_valid(player):
+		return
+
+	# 体力数値
+	if is_instance_valid(health_label):
+		health_label.text = "HP %d / %d" % [
 			player.health,
+			player.MAX_HEALTH
+		]
+
+	# 体力ゲージ
+	if is_instance_valid(health_bar):
+		health_bar.max_value = player.MAX_HEALTH
+		health_bar.value = player.health
+
+	# その他のステータス
+	if is_instance_valid(status_label):
+		status_label.text = "捕食数: %d   肉エネルギー: %d" % [
 			meat_count,
 			player.meat_energy
 		]

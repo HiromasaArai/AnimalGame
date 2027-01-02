@@ -119,6 +119,9 @@ var _unconscious_timer := 0.0
 # 地中潜行状態
 var is_underground := false
 
+# 潜行前の高さ
+var _burrow_original_y := 0.0
+
 # 潜行攻撃の設定
 var burrow_duration := 0.5
 var underground_speed := 4.0
@@ -328,7 +331,11 @@ func _physics_process(delta: float) -> void:
 			_process_emerge_attack(delta)
 
 	# 重力
-	velocity.y -= 22.0 * delta
+	if is_underground:
+		velocity.y = 0.0
+	else:
+		velocity.y -= 22.0 * delta
+
 	move_and_slide()
 
 
@@ -498,8 +505,14 @@ func _process_chase(delta: float) -> void:
 	velocity.z = move_direction.z * move_speed
 
 
-# 潜行開始
+## 潜行開始
 func _start_burrow() -> void:
+	# 潜行前の高さを保存
+	_burrow_original_y = global_position.y
+
+	# 地面の下に移動
+	global_position.y -= 10.0
+	
 	_current_state = EnemyState.BURROW
 	_state_timer = burrow_duration
 
@@ -556,6 +569,8 @@ func _process_underground_chase(delta: float) -> void:
 
 # 飛び出し攻撃開始
 func _start_emerge_attack() -> void:
+	# 地上の高さに戻す
+	global_position.y = _burrow_original_y
 	_current_state = EnemyState.EMERGE_ATTACK
 	_state_timer = emerge_duration
 

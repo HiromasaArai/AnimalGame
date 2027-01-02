@@ -20,6 +20,10 @@ var camera: Camera3D
 var status_label: Label
 var health_label: Label
 var health_bar: ProgressBar
+
+# 肉エネルギースロット
+var meat_slot_panels: Array[Panel] = []
+
 var enemies: Array[Node3D] = []
 var meat_count := 0
 var restart_button: Button
@@ -445,9 +449,34 @@ func _make_ui() -> void:
 
 	layer.add_child(health_bar)
 
+	# 肉エネルギースロット
+	for i in range(PlayerScript.MEAT_SLOT_MAX):
+		var slot := Panel.new()
+
+		slot.position = Vector2(
+			20 + i * 30,
+			105
+		)
+
+		slot.size = Vector2(26, 26)
+
+		# スロットの背景と枠線
+		var slot_style := StyleBoxFlat.new()
+		slot_style.bg_color = Color.WHITE
+		slot_style.border_color = Color(0.25, 0.25, 0.25)
+		slot_style.set_border_width_all(1)
+
+		slot.add_theme_stylebox_override(
+			"panel",
+			slot_style
+		)
+
+		layer.add_child(slot)
+		meat_slot_panels.append(slot)
+
 	var help := Label.new()
 	help.text = "WASD: 移動   SPACE: 攻撃・捕食   ESC: ポーズ"
-	help.position = Vector2(20, 105)
+	help.position = Vector2(20, 145)
 	help.add_theme_color_override(
 		"font_color",
 		Color(0.9, 0.9, 0.9)
@@ -495,21 +524,49 @@ func _update_ui() -> void:
 
 	# その他のステータス
 	if is_instance_valid(status_label):
-		status_label.text = "捕食数: %d   肉エネルギー: %d" % [
+		status_label.text = "捕食数: %d   肉エネルギー: %d / %d" % [
 			meat_count,
-			player.meat_energy
+			player.meat_energy,
+			player.MEAT_SLOT_MAX
 		]
+
+	# 肉エネルギースロットの表示更新
+	for i in range(meat_slot_panels.size()):
+		var slot := meat_slot_panels[i]
+
+		# 空きスロットは白
+		var slot_color := Color.WHITE
+
+		# 肉エネルギーが登録されている場合
+		if i < player.meat_slots.size():
+			var meat_data: Dictionary = player.meat_slots[i]
+
+			slot_color = _get_meat_energy_color(
+				int(meat_data["color"]),
+				int(meat_data["density"])
+			)
+
+		slot.modulate = slot_color
 
 
 func _on_enemy_defeated(enemy: Node3D) -> void:
 	meat_count += 1
 
 	if is_instance_valid(player):
-		# 肉エネルギーを増加
-		player.meat_energy += 1
+		# 在来種から肉エネルギーを取得
+		if (
+			is_instance_valid(enemy)
+			and int(enemy.get("enemy_origin"))
+				== EnemyScript.EnemyOrigin.NATIVE
+		):
+			var added: bool = player.add_meat_energy(
+				int(enemy.get("enemy_color")),
+				int(enemy.get("enemy_density"))
+			)
 
-		# 成長処理
-		player.grow_from_meat()
+			# 登録できた場合のみ成長
+			if added:
+				player.grow_from_meat()
 
 		# 最大体力の25％を回復（端数切り上げ）
 		var heal_amount := ceili(player.MAX_HEALTH * 0.25)
@@ -556,3 +613,37 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		3 + camera_view_level * 3,
 		3 + camera_view_level * 3
 	)
+
+
+# 肉エネルギーの色を取得
+func _get_meat_energy_color(
+	color: int,
+	density: int
+) -> Color:
+
+	var base_color: Color
+
+	match color:
+		EnemyScript.EnemyColor.RED:
+			base_color = Color(0.85, 0.15, 0.15)
+
+		EnemyScript.EnemyColor.BLUE:
+			base_color = Color(0.15, 0.3, 0.85)
+
+		EnemyScript.EnemyColor.YELLOW:
+			base_color = Color(0.9, 0.75, 0.1)
+
+		EnemyScript.EnemyColor.PURPLE:
+			base_color = Color(0.55, 0.2, 0.75)
+
+		EnemyScript.EnemyColor.GRAY:
+			base_color = Color(0.5, 0.5, 0.5)
+
+		_:
+			base_color = Color.WHITE
+
+	# 濃淡
+	if density == EnemyScript.EnemyDensity.DARK:
+		return base_color.darkened(0.3)
+
+	return base_color.lightened(0.3)

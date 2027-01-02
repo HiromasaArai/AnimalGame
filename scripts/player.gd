@@ -35,6 +35,11 @@ enum AttackState {
 const MAX_HEALTH := 5
 var health := MAX_HEALTH
 
+# 肉エネルギーのスロット
+const MEAT_SLOT_MAX := 6
+var meat_slots: Array[Dictionary] = []
+
+# 現在セットされている肉エネルギーの数
 var meat_energy := 0
 
 var _base_scale := Vector3.ONE
@@ -472,6 +477,30 @@ func _update_lock_on_marker() -> void:
 		lock_on_target.global_position.y + _lock_on_marker_height,
 		lock_on_target.global_position.z
 	)
+
+
+# 肉エネルギーをスロットに登録
+func add_meat_energy(
+	color: int,
+	density: int
+) -> bool:
+
+	# スロットが満杯なら登録しない
+	if meat_slots.size() >= MEAT_SLOT_MAX:
+		return false
+
+	# 肉エネルギーを登録
+	var meat_data := {
+		"color": color,
+		"density": density
+	}
+
+	meat_slots.append(meat_data)
+
+	# 登録数を更新
+	meat_energy = meat_slots.size()
+
+	return true
 
 
 # 肉を食べたときの成長

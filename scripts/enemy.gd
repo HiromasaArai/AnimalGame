@@ -565,6 +565,14 @@ func _process_underground_chase(delta: float) -> void:
 
 	velocity.x = direction.x * underground_speed
 	velocity.z = direction.z * underground_speed
+	
+	# 地中の影を敵の水平位置に追従させる
+	if _underground_shadow != null:
+		_underground_shadow.global_position = Vector3(
+			global_position.x,
+			underground_shadow_height,
+			global_position.z
+		)
 
 
 # 飛び出し攻撃開始
@@ -1019,7 +1027,7 @@ func _create_underground_shadow() -> void:
 
 	_underground_shadow.visible = false
 
-	add_child(_underground_shadow)
+	get_tree().current_scene.add_child(_underground_shadow)
 
 
 # 攻撃予告マーカーを生成

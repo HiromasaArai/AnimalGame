@@ -337,6 +337,14 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 22.0 * delta
 
 	move_and_slide()
+	
+	# 潜行中は影を敵の真上に追従させる
+	if is_underground and _underground_shadow != null:
+		_underground_shadow.global_position = Vector3(
+			global_position.x,
+			underground_shadow_height,
+			global_position.z
+		)
 
 
 # 索敵動作
@@ -1018,11 +1026,11 @@ func _create_underground_shadow() -> void:
 
 	_underground_shadow.material_override = material
 
-	# 地面に配置
-	_underground_shadow.position = Vector3(
-		0.0,
+	# 敵の真上の地面に配置
+	_underground_shadow.global_position = Vector3(
+		global_position.x,
 		underground_shadow_height,
-		0.0
+		global_position.z
 	)
 
 	_underground_shadow.visible = false

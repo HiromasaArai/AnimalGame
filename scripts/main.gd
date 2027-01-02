@@ -505,8 +505,19 @@ func _on_enemy_defeated(enemy: Node3D) -> void:
 	meat_count += 1
 
 	if is_instance_valid(player):
+		# 肉エネルギーを増加
 		player.meat_energy += 1
+
+		# 成長処理
 		player.grow_from_meat()
+
+		# 最大体力の25％を回復（端数切り上げ）
+		var heal_amount := ceili(player.MAX_HEALTH * 0.25)
+
+		player.health = mini(
+			player.health + heal_amount,
+			player.MAX_HEALTH
+		)
 
 	if is_instance_valid(enemy):
 		enemies.erase(enemy)

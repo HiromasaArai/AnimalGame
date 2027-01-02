@@ -72,6 +72,9 @@ var detection_horizontal_angle := 90.0
 var detection_vertical_angle := 60.0
 var detection_range := 8.0
 
+# 攻撃可能な正面角度（左右それぞれ）
+@export var attack_front_angle := 15.0
+
 # 回転速度（度/秒）
 @export var rotation_speed := 90.0
 
@@ -445,21 +448,46 @@ func _face_player(delta: float) -> void:
 	)
 
 
+# プレイヤーが正面にいるか判定
+func _is_player_in_front() -> bool:
+	var direction := player.global_position - global_position
+	direction.y = 0.0
+
+	if direction.length_squared() <= 0.0001:
+		return true
+
+	direction = direction.normalized()
+
+	# 敵の正面方向
+	var forward := -global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+
+	# 正面方向との角度を計算
+	var angle := rad_to_deg(
+		acos(clampf(forward.dot(direction), -1.0, 1.0))
+	)
+
+	return angle <= attack_front_angle
+
+
 # 追跡状態
 func _process_chase(delta: float) -> void:
 	var offset := player.global_position - global_position
 	var distance := offset.length()
 
-	# 攻撃範囲内に入ったら攻撃開始
+	# 攻撃範囲内に入ったら攻撃開始を判定
 	if distance <= attack_range:
 		velocity.x = 0.0
 		velocity.z = 0.0
 
 		if _attack_timer <= 0.0:
-			if _can_use_burrow_attack():
-				_start_burrow()
-			else:
-				_start_wind_up()
+			# プレイヤーが正面にいる場合のみ攻撃開始
+			if _is_player_in_front():
+				if _can_use_burrow_attack():
+					_start_burrow()
+				else:
+					_start_wind_up()
 
 		return
 
